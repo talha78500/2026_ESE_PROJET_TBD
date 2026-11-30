@@ -1,0 +1,24 @@
+{
+  "head": {
+    "text": "TIMING DIAGRAM - une mesure ToF anti-chute (PREVU, pas a l'echelle)",
+    "tick": 0
+  },
+  "signal": [
+    { "name": "ToF 1 : mesure en cours", "wave": "3.......3.......", "data": ["mesure n (~33 ms ?)", "mesure n+1"] },
+    { "name": "ToF 1 : GPIO1 / INT (PB10)", "wave": "1.......0..1....", "node": "........a......." },
+    { "name": "ISR EXTI PB10", "wave": "0.......10......" },
+    {},
+    { "name": "I2C1 (bus partage)", "wave": "z........=.=z...", "data": ["lire 0x1E, 2 o (~0,5 ms ?)", "0x0B<-1"] },
+    { "name": "ISR I2C1 (Rx complet)", "wave": "0.........10...." },
+    { "name": "tof task (BSP)", "wave": "0........2..0...", "data": ["lit + efface + push"] },
+    {},
+    { "name": "app_queue (nb evenements)", "wave": "=...........==..", "data": ["0", "1", "0"] },
+    { "name": "APP task (objet actif)", "wave": "0............40.", "data": ["traite"] },
+    { "name": "Moteurs (si vide)", "wave": "3.............5.", "data": ["roulent", "stop"], "node": "..............b." }
+  ],
+  "edge": ["a~>b latence anti-chute = ? (TODO : a mesurer)"],
+  "foot": {
+    "text": "0 = tache bloquee (attend), 2/4 = tache qui tourne. Durees : voir 05_TIMING_DIAGRAM.md"
+  },
+  "config": { "hscale": 2 }
+}
