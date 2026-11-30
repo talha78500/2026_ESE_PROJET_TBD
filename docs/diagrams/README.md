@@ -25,7 +25,7 @@ Dans chaque diagramme : 🟩 **EXISTANT** (code qui tourne) · 🟦 **PRÉVU** �
 
 ## TODO restants (à décider avec l'équipe)
 1. Seuil et sens du test anti-chute ToF, vitesse max du robot → latence acceptable (05).
-2. Fréquence du LiDAR (5 Hz ?) et timing budget des ToF (05).
+2. Timing budget des ToF (05). LiDAR : **6 Hz** choisi (500 points/tour, 0,72°), pourquoi : `05_TIMING_DIAGRAM.md` partie D ; reste à trouver le rapport cyclique PWM.
 3. Conflit **EXTI12** : TOF2_INT (PB12) et MOTOR_FAULT (PC12) (02, 04).
 4. Machine à états globale (03, partie A) : comportement si couleur `?`, batterie faible, recherche des zones.
 5. Forme exacte de `bsp_t`, noms des événements, tailles de files, priorités des tâches (04, 06, 07).

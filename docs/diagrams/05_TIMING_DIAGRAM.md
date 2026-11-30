@@ -72,9 +72,9 @@ gantt
     intégration 2 : 103, 206
     intégration 3 : 206, 309
 
-    section LiDAR (🟥 5 Hz ?)
-    1 tour (200 ms si 5 Hz) :crit, 0, 200
-    tour suivant :crit, 200, 400
+    section LiDAR (🟦 6 Hz, voir D)
+    tour 1 (167 ms) :crit, 0, 167
+    tour 2 :crit, 167, 334
 
     section Lecture DMA LiDAR (🟩 limite 89 ms)
     lire avant écrasement :crit, 0, 89
@@ -92,17 +92,54 @@ chargeur BQ25896 toutes les 1 à 3 s (`power.h`), appui long SW2 = 2 s (`power.c
 | # | Contrainte | Chiffres (source) | Calcul | Verdict |
 |---|---|---|---|---|
 | 1 | **Latence anti-chute** : le robot doit s'arrêter avant de tomber | mesure ToF ~33 ms ? (budget par défaut du VL53L0X, à mesurer) · lecture I2C ~0,5 ms ? · `MOVE_BRAKE_SETTLE_MS` = 120 ms (🟩 `motor.c`) · vitesse max du robot = ? | distance parcourue ≈ v_max × (33 + 0,5 + traitement + freinage) ms | 🟥 **TODO** : mesurer v_max et la distance capteur → bord |
-| 2 | **Débordement DMA LiDAR** | USART1 115200 bauds (🟩 `main.c`) → ~11 520 o/s · buffer DMA 1024 o (🟩 `bsp_lidar.c`) | 1024 / 11 520 ≈ **89 ms** | 🟩 OK si `bsp_lidar_process()` est appelé dans `RobotTask` (5 ms). À garder en tête si la tâche est bloquée longtemps |
+| 2 | **Débordement DMA LiDAR** | USART1 115200 bauds (🟩 `main.c`) → ~11 520 o/s · buffer DMA 1024 o (🟩 `bsp_lidar.c`) pire cas 1024 / 11 520 ≈ **89 ms** ; débit réel ≈ 6 à 7 ko/s (3000 points/s, voir D) → ≈ **150 ms** | 🟩 OK si `bsp_lidar_process()` est appelé dans `RobotTask` (5 ms). À garder en tête si la tâche est bloquée longtemps |
 | 3 | **Débordement console UART** | USART2 115200 bauds · `s_buf` 128 o (🟩 `uart_console.h`) | 128 / 11 520 ≈ **11 ms** | 🟩 OK : `shell_process()` toutes les 5 ms |
 | 4 | **Charge du bus I2C1** (2 ToF + couleur sur le même bus) | 2 ToF × ~30 mesures/s × (lecture 2 o + écriture effacement) · APDS toutes les 103 ms · vitesse I2C = ? (`Timing 0x40B285C2`, 100 kHz ?) | ≈ 2 × 30 × ~1 ms ≈ **6 %** du bus à 100 kHz (estimation) | 🟦 OK a priori, à **mesurer à l'oscillo** |
 | 5 | **Mesure couleur** : robot arrêté pendant la mesure | 103 ms / mesure (🟩 `apds9960.c`) · 1 mesure jetée + 5 votes valides, max 15 essais (🟩 `target.h`) | min 6 × 103 ≈ **0,62 s**, max 16 × 103 ≈ **1,65 s** | 🟦 À valider par l'équipe (temps total d'un match ?) |
 | 6 | **Boucle moteur** | `motor_update()` toutes les 5 ms (🟩 `app_freertos.c`) · renfort couple après 50 ms · rampe 150 ms | 50 ms = 10 cycles, 150 ms = 30 cycles | 🟩 OK |
-| 7 | **Fraîcheur détection canettes LiDAR** | un résultat expire 500 ms après le tour (🟩 `lidar_cans.h`) | à 5 Hz : 2,5 tours | 🟥 dépend de la fréquence LiDAR (TODO) |
+| 7 | **Fraîcheur détection canettes LiDAR** | un résultat expire 500 ms après le tour (🟩 `lidar_cans.h`) | à 6 Hz : 500 / 167 ≈ **3 tours** | 🟦 OK à 6 Hz (voir D) |
 | 8 | **Durée max d'un cycle de `RobotTask`** | `printf` bloquant sur UART (`HAL_UART_Transmit`, `HAL_MAX_DELAY`) | 1 ligne de 80 caractères ≈ 7 ms à 115200 | 🟥 **Risque** : un `printf` dépasse déjà la période de 5 ms |
 
 **TODO pour compléter ce diagramme :**
-- Fréquence de rotation du LiDAR : 5 Hz dans l'ancien schéma, non lue dans le code.
+- Fréquence LiDAR : **6 Hz choisi** (voir D) ; reste à trouver le rapport cyclique PWM qui la donne.
 - Budget de temps (timing budget) des ToF : à fixer (`VL53L0X_SetMeasurementTimingBudget`) puis mesurer.
 - Vitesse I2C réelle de I2C1 et I2C3 (vérifier dans CubeMX).
 - Vitesse max du robot et distance capteur ToF → bord de table.
 - Priorités et périodes des tâches FreeRTOS (cahier des charges : « à détailler »).
+
+---
+
+## D. Pourquoi le LiDAR tourne à 6 Hz (et pas 5 ou 8)
+
+Le YDLIDAR X2 a **deux fréquences différentes** :
+- **ranging frequency = 3000 Hz** : le laser fait 3000 mesures de distance par seconde. C'est **fixe**.
+- **scan frequency = 5 à 8 Hz** : le nombre de **tours par seconde** de la tête. On la règle avec le PWM du moteur
+  (broche M_CTRL, 10 kHz, rapport cyclique de 50 à 100 %).
+
+Comme le nombre de mesures par seconde est fixe, **tourner plus vite = moins de points par tour** :
+
+> points par tour = 3000 / f_scan  ·  résolution = 360° / points par tour
+
+| f_scan | Points / tour | Résolution | Durée d'un tour | Points sur une canette à 1 m (≈ 3,8°) |
+|---|---|---|---|---|
+| 5 Hz | 600 | 0,60° | 200 ms | ≈ 6 |
+| **6 Hz** ✅ | **500** | **0,72°** | **167 ms** | **≈ 5** |
+| 8 Hz | 375 | 0,96° | 125 ms | ≈ 4 |
+
+C'est un **compromis** entre deux besoins qui tirent en sens opposé :
+1. **Voir les canettes** (il faut des points dessus) → on voudrait tourner lentement.
+   À 6 Hz, une canette de 66 mm reçoit encore ≈ 10 points à 0,5 m et ≈ 5 points à 1 m,
+   assez pour que `lidar_cans.c` forme un groupe. À 8 Hz on descend à ≈ 4 points à 1 m.
+2. **Avoir une carte fraîche** (le robot bouge) → on voudrait tourner vite.
+   À 6 Hz, un tour dure 167 ms ; le résultat de `lidar_cans` expire au bout de 500 ms, donc on a **3 tours** pour le confirmer
+   (seulement 2,5 à 5 Hz).
+3. **Marge de réglage** : 6 Hz est au milieu de la plage 5–8 Hz. Si la vitesse du moteur varie un peu
+   (batterie qui baisse, frottement), on reste dans la plage autorisée par le LiDAR des deux côtés.
+
+Conséquence sur l'UART : le débit vient des 3000 points/s (pas de la vitesse de rotation) :
+3000 × 2 octets = 6000 o/s + en-têtes de paquets (10 octets par paquet) ≈ **6 à 7 ko/s**,
+sous le maximum de 11,5 ko/s à 115200 bauds. Le buffer DMA de 1024 o se remplit donc en ≈ **150 ms** (89 ms dans le pire cas).
+
+**À vérifier sur le banc** : quel rapport cyclique donne vraiment 6 Hz (le code `lidar_test.c` démarre à 35 %).
+Le LiDAR envoie sa vitesse réelle dans le paquet de début de tour : F = CT[7:1] / 10 Hz (manuel `dev_man.txt`),
+on peut donc la mesurer et la réguler.
