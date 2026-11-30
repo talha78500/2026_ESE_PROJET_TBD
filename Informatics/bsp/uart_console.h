@@ -23,6 +23,9 @@ bool uart_console_init(UART_HandleTypeDef *huart);
 /* Lit un octet du buffer. Retourne false s'il est vide (non bloquant) */
 bool uart_console_read_byte(uint8_t *byte);
 
+/* Injecte un octet recu d'une source secondaire (ex: USART3/BLE) dans le shell */
+bool uart_console_push_byte(uint8_t byte);
+
 /* Nombre d'octets perdus par debordement du buffer (diagnostic) */
 uint32_t uart_console_get_overflow_count(void);
 

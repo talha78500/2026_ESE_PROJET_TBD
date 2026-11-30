@@ -31,6 +31,11 @@ bool ota_init(UART_HandleTypeDef *huart)
     s_tail  = 0U;
 
     if (huart->Instance == USART3) {
+        __HAL_UART_CLEAR_OREFLAG(s_huart);
+        __HAL_UART_CLEAR_FEFLAG(s_huart);
+        __HAL_UART_CLEAR_NEFLAG(s_huart);
+        __HAL_UART_CLEAR_PEFLAG(s_huart);
+        __HAL_UART_FLUSH_DRREGISTER(s_huart);
         HAL_NVIC_SetPriority(USART3_IRQn, 5, 0);
         HAL_NVIC_EnableIRQ(USART3_IRQn);
     }
@@ -64,6 +69,15 @@ void ota_process(void)
     const char    *trigger   = OTA_ASCII_TRIGGER;
     const size_t   trig_len  = strlen(trigger);
     uint8_t        b         = 0U;
+
+    /* Re-arme la reception IT si une erreur ligne (ORE/FE) a stoppe HAL_UART_Receive_IT */
+    if ((s_huart != NULL) && (s_huart->RxState == HAL_UART_STATE_READY)) {
+        __HAL_UART_CLEAR_OREFLAG(s_huart);
+        __HAL_UART_CLEAR_FEFLAG(s_huart);
+        __HAL_UART_CLEAR_NEFLAG(s_huart);
+        __HAL_UART_CLEAR_PEFLAG(s_huart);
+        (void)HAL_UART_Receive_IT(s_huart, &s_rx_byte, 1);
+    }
 
     while (rx_pop(&b)) {
         /* 1. Trigger texte facultatif ("$$OTA$$") */
@@ -99,6 +113,12 @@ void ota_process(void)
                 ota_enter_bootloader();
                 return;
             }
+        }
+
+        /* 3. Tout autre octet ASCII/controle alimente le shell distant (via BLE/nRF52840) */
+        if ((b == '\r') || (b == '\n') || (b == 0x08U) || (b == 0x7FU) ||
+            ((b >= 0x20U) && (b < 0x7FU))) {
+            (void)uart_console_push_byte(b);
         }
     }
 }

@@ -24,6 +24,8 @@ typedef struct {
     bool     (*uart_rx_byte)(uint8_t *byte, uint32_t timeout_ms, void *ctx);
     /** Vide d'eventuels octets residuels (ex: printf) dans le buffer RX avant un envoi. Peut etre NULL. */
     void     (*uart_flush_rx)(void *ctx);
+    /** Modifie le debit UART (negociation vitesse rapide apres SYNC). Peut etre NULL. */
+    bool     (*uart_set_baud)(uint32_t baudrate, void *ctx);
     /** Horloge monotone en millisecondes. */
     uint32_t (*get_ms)(void *ctx);
     /** Pause en millisecondes. */

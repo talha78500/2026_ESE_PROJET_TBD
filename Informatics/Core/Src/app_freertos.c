@@ -93,6 +93,7 @@ static void RobotTask(void *arg){
         ota_process();
         motor_update();
         power_button_process();
+        power_process();
         vTaskDelay(pdMS_TO_TICKS(5));
     }
 }

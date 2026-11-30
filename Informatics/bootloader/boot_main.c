@@ -12,6 +12,7 @@
  */
 
 static UART_HandleTypeDef huart3;
+static uint32_t           s_uart_baud = OTA_UART_BAUDRATE;
 
 typedef struct {
     bool     active;
@@ -32,6 +33,64 @@ void SysTick_Handler(void)
     HAL_IncTick();
 }
 
+/* Passe le CPU et PCLK1 a 170 MHz (HSE 16 MHz avec repli HSI 16 MHz) pour 1 Mbps UART + CRC32 rapide */
+static void boot_clock_config(void)
+{
+    RCC_OscInitTypeDef osc = {0};
+    RCC_ClkInitTypeDef clk = {0};
+
+    __HAL_RCC_PWR_CLK_ENABLE();
+    HAL_PWREx_ControlVoltageScaling(PWR_REGULATOR_VOLTAGE_SCALE1_BOOST);
+
+    osc.OscillatorType = RCC_OSCILLATORTYPE_HSE;
+    osc.HSEState       = RCC_HSE_ON;
+    osc.PLL.PLLState   = RCC_PLL_ON;
+    osc.PLL.PLLSource  = RCC_PLLSOURCE_HSE;
+    osc.PLL.PLLM       = RCC_PLLM_DIV4;
+    osc.PLL.PLLN       = 85;
+    osc.PLL.PLLP       = RCC_PLLP_DIV2;
+    osc.PLL.PLLQ       = RCC_PLLQ_DIV2;
+    osc.PLL.PLLR       = RCC_PLLR_DIV2;
+
+    if (HAL_RCC_OscConfig(&osc) != HAL_OK) {
+        osc.OscillatorType      = RCC_OSCILLATORTYPE_HSI;
+        osc.HSEState            = RCC_HSE_OFF;
+        osc.HSIState            = RCC_HSI_ON;
+        osc.HSICalibrationValue = RCC_HSICALIBRATION_DEFAULT;
+        osc.PLL.PLLSource       = RCC_PLLSOURCE_HSI;
+        if (HAL_RCC_OscConfig(&osc) != HAL_OK) {
+            return; /* Reste a 16 MHz HSI si PLL impossible */
+        }
+    }
+
+    clk.ClockType      = RCC_CLOCKTYPE_HCLK | RCC_CLOCKTYPE_SYSCLK | RCC_CLOCKTYPE_PCLK1 | RCC_CLOCKTYPE_PCLK2;
+    clk.SYSCLKSource   = RCC_SYSCLKSOURCE_PLLCLK;
+    clk.AHBCLKDivider  = RCC_SYSCLK_DIV1;
+    clk.APB1CLKDivider = RCC_HCLK_DIV1;
+    clk.APB2CLKDivider = RCC_HCLK_DIV1;
+    (void)HAL_RCC_ClockConfig(&clk, FLASH_LATENCY_4);
+}
+
+static void boot_uart3_set_baud(uint32_t baudrate)
+{
+    huart3.Instance                    = USART3;
+    huart3.Init.BaudRate               = baudrate;
+    huart3.Init.WordLength             = UART_WORDLENGTH_8B;
+    huart3.Init.StopBits               = UART_STOPBITS_1;
+    huart3.Init.Parity                 = UART_PARITY_NONE;
+    huart3.Init.Mode                   = UART_MODE_TX_RX;
+    huart3.Init.HwFlowCtl              = UART_HWCONTROL_NONE;
+    huart3.Init.OverSampling           = UART_OVERSAMPLING_16;
+    huart3.Init.OneBitSampling         = UART_ONE_BIT_SAMPLE_DISABLE;
+    huart3.Init.ClockPrescaler         = UART_PRESCALER_DIV1;
+    huart3.AdvancedInit.AdvFeatureInit = UART_ADVFEATURE_NO_INIT;
+    if (HAL_UART_Init(&huart3) != HAL_OK) {
+        Error_Handler();
+    }
+    HAL_UARTEx_EnableFifoMode(&huart3);
+    s_uart_baud = baudrate;
+}
+
 static void boot_uart3_init(void)
 {
     RCC_PeriphCLKInitTypeDef periph_clk = {0};
@@ -48,25 +107,11 @@ static void boot_uart3_init(void)
     gpio.Pin       = GPIO_PIN_10 | GPIO_PIN_11;
     gpio.Mode      = GPIO_MODE_AF_PP;
     gpio.Pull      = GPIO_PULLUP; // Evite le bruit si nRF52840 eteint au demarrage
-    gpio.Speed     = GPIO_SPEED_FREQ_HIGH;
+    gpio.Speed     = GPIO_SPEED_FREQ_VERY_HIGH;
     gpio.Alternate = GPIO_AF7_USART3;
     HAL_GPIO_Init(GPIOC, &gpio);
 
-    huart3.Instance                    = USART3;
-    huart3.Init.BaudRate               = OTA_UART_BAUDRATE;
-    huart3.Init.WordLength             = UART_WORDLENGTH_8B;
-    huart3.Init.StopBits               = UART_STOPBITS_1;
-    huart3.Init.Parity                 = UART_PARITY_NONE;
-    huart3.Init.Mode                   = UART_MODE_TX_RX;
-    huart3.Init.HwFlowCtl              = UART_HWCONTROL_NONE;
-    huart3.Init.OverSampling           = UART_OVERSAMPLING_16;
-    huart3.Init.OneBitSampling         = UART_ONE_BIT_SAMPLE_DISABLE;
-    huart3.Init.ClockPrescaler         = UART_PRESCALER_DIV1;
-    huart3.AdvancedInit.AdvFeatureInit = UART_ADVFEATURE_NO_INIT;
-    if (HAL_UART_Init(&huart3) != HAL_OK) {
-        Error_Handler();
-    }
-    HAL_UARTEx_DisableFifoMode(&huart3);
+    boot_uart3_set_baud(OTA_UART_BAUDRATE);
 }
 
 static bool boot_uart_rx_byte(uint8_t *out, uint32_t timeout_ms)
@@ -346,7 +391,30 @@ static void handle_frame(ota_session_t *sess, uint8_t cmd, const uint8_t *payloa
         sess->active         = false;
         sess->written_offset = 0U;
         boot_send_rsp(OTA_RSP_ACK, OTA_ERR_NONE);
+        if (s_uart_baud != OTA_UART_BAUDRATE) {
+            while (__HAL_UART_GET_FLAG(&huart3, UART_FLAG_TC) == RESET) {
+            }
+            boot_uart3_set_baud(OTA_UART_BAUDRATE);
+        }
         break;
+
+    case OTA_CMD_SET_BAUD: {
+        if (len != 4U || sess->active) {
+            boot_send_rsp(OTA_RSP_NACK, OTA_ERR_STATE);
+            break;
+        }
+        uint32_t baud = ota_get_u32_le(payload);
+        if (baud != OTA_UART_BAUDRATE && baud != 460800U &&
+            baud != 921600U && baud != OTA_FAST_UART_BAUDRATE) {
+            boot_send_rsp(OTA_RSP_NACK, OTA_ERR_SIZE);
+            break;
+        }
+        boot_send_rsp(OTA_RSP_ACK, OTA_ERR_NONE);
+        while (__HAL_UART_GET_FLAG(&huart3, UART_FLAG_TC) == RESET) {
+        }
+        boot_uart3_set_baud(baud);
+        break;
+    }
 
     default:
         boot_send_rsp(OTA_RSP_NACK, OTA_ERR_CMD);
@@ -359,10 +427,20 @@ static void boot_ota_loop(void)
     ota_session_t sess = {0};
     uint8_t frame_hdr_and_payload[3U + OTA_MAX_PAYLOAD];
     uint8_t crc_buf[4];
+    uint32_t last_rx_ms = HAL_GetTick();
 
     for (;;) {
         uint8_t b = 0;
-        if (!boot_uart_rx_byte(&b, 1000U) || b != OTA_SOF0) {
+        if (!boot_uart_rx_byte(&b, 200U)) {
+            if (s_uart_baud != OTA_UART_BAUDRATE &&
+                (HAL_GetTick() - last_rx_ms) > 3000U) {
+                sess.active         = false;
+                sess.written_offset = 0U;
+                boot_uart3_set_baud(OTA_UART_BAUDRATE);
+            }
+            continue;
+        }
+        if (b != OTA_SOF0) {
             continue;
         }
         if (!boot_uart_rx_byte(&b, 50U) || b != OTA_SOF1) {
@@ -396,6 +474,7 @@ static void boot_ota_loop(void)
             continue;
         }
 
+        last_rx_ms = HAL_GetTick();
         handle_frame(&sess, cmd, &frame_hdr_and_payload[3], len);
     }
 }
@@ -403,6 +482,7 @@ static void boot_ota_loop(void)
 int main(void)
 {
     HAL_Init();
+    boot_clock_config();
     boot_uart3_init();
 
     volatile uint32_t *mailbox = (volatile uint32_t *)OTA_BOOT_MAILBOX_ADDR;

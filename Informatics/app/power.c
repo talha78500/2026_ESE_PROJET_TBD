@@ -118,10 +118,36 @@ bool power_enable_charge(uint16_t ichg_ma, uint16_t iinlim_ma)
     bq25896_enable_adc(&s_charger, true);
 
     s_info.state = POWER_STATE_CHARGING;
+    HAL_Delay(50);
     power_update();
 
     return true;
 }
+
+bool power_disable_charge(void)
+{
+    if (s_info.state == POWER_STATE_UNINIT) {
+        return false;
+    }
+
+    if (!bq25896_enable_charge(&s_charger, false)) {
+        return false;
+    }
+    if (!bq25896_enable_boost(&s_charger, false)) {
+        return false;
+    }
+
+    s_info.state = POWER_STATE_STANDBY;
+    HAL_Delay(50);
+    power_update();
+
+    return true;
+}
+
+static bq25896_chrg_stat_t s_prev_chrg_stat = BQ25896_CHRG_DISABLED;
+static bq25896_vbus_stat_t s_prev_vbus_stat = BQ25896_VBUS_NO_INPUT;
+static bool                s_chrg_mon_init  = false;
+static uint32_t            s_last_poll_ms   = 0;
 
 void power_update(void)
 {
@@ -135,6 +161,9 @@ void power_update(void)
     // Lecture du statut
     if (bq25896_read_status(&s_charger, &status)) {
         s_info.is_5v_active = (status.vbus_stat == BQ25896_VBUS_OTG_BOOST);
+        s_prev_chrg_stat    = status.chrg_stat;
+        s_prev_vbus_stat    = status.vbus_stat;
+        s_chrg_mon_init     = true;
     }
 
     // Lecture des fautes
@@ -153,6 +182,48 @@ void power_update(void)
     bq25896_read_vsys_mv(&s_charger, &s_info.vsys_mv);
 }
 
+void power_process(void)
+{
+    if (s_info.state == POWER_STATE_UNINIT) {
+        return;
+    }
+
+    uint32_t now = HAL_GetTick();
+    if ((now - s_last_poll_ms) < 2000U) {
+        return;
+    }
+    s_last_poll_ms = now;
+
+    bq25896_status_t status;
+    if (!bq25896_read_status(&s_charger, &status)) {
+        return;
+    }
+
+    s_info.is_5v_active = (status.vbus_stat == BQ25896_VBUS_OTG_BOOST);
+
+    if (!s_chrg_mon_init) {
+        s_prev_chrg_stat = status.chrg_stat;
+        s_prev_vbus_stat = status.vbus_stat;
+        s_chrg_mon_init  = true;
+        return;
+    }
+
+    if ((s_prev_chrg_stat != BQ25896_CHRG_DONE) && (status.chrg_stat == BQ25896_CHRG_DONE)) {
+        bq25896_read_vbat_mv(&s_charger, &s_info.vbat_mv);
+        printf("\r\n[POWER] Charge terminee ! Batterie pleine (VBAT = %u mV)\r\n", s_info.vbat_mv);
+    }
+
+    if ((s_info.state == POWER_STATE_CHARGING) &&
+        (s_prev_vbus_stat != BQ25896_VBUS_NO_INPUT) &&
+        (status.vbus_stat == BQ25896_VBUS_NO_INPUT)) {
+        s_info.state = POWER_STATE_STANDBY;
+        printf("\r\n[POWER] USB debranche — charge arretee (tapez 'boost' pour reactiver le +5V)\r\n");
+    }
+
+    s_prev_chrg_stat = status.chrg_stat;
+    s_prev_vbus_stat = status.vbus_stat;
+}
+
 void power_print_diagnostics(void)
 {
     power_update();
@@ -167,11 +238,23 @@ void power_print_diagnostics(void)
     printf("========================================\r\n");
     
     const char *state_str[] = {"UNINIT", "STANDBY", "BOOST 5V ACTIF", "CHARGING", "FAULT"};
+    const char *chrg_str[]  = {"ARRETEE", "PRE-CHARGE", "CHARGE RAPIDE", "CHARGE TERMINEE"};
+    const char *vbus_str    = "AUTRE";
+    switch (status.vbus_stat) {
+        case BQ25896_VBUS_NO_INPUT:  vbus_str = "AUCUNE"; break;
+        case BQ25896_VBUS_USB_SDP:   vbus_str = "USB SDP"; break;
+        case BQ25896_VBUS_ADAPTER:   vbus_str = "ADAPTATEUR"; break;
+        case BQ25896_VBUS_OTG_BOOST: vbus_str = "OTG BOOST"; break;
+        default: break;
+    }
+
     printf("Etat sous-systeme : %s\r\n", state_str[s_info.state]);
+    printf("Source VBUS       : %s (PG=%s)\r\n", vbus_str, status.power_good ? "OUI" : "NON");
+    printf("Statut charge     : %s\r\n", chrg_str[status.chrg_stat & 0x03U]);
 
     printf("Sortie 5V Boost   : %s\r\n", s_info.is_5v_active ? "ACTIVE (5V present sur VBUS)" : "INACTIVE");
     if (!s_info.is_5v_active && s_info.state == POWER_STATE_BOOST_5V_ACTIVE) {
-        printf("  -> AVERTISSEMENT : Verifiez que la broche physique OTG (pin 8) est au 3.3V !\r\n");
+        printf("  -> INFO : OTG (pin 8) bas (USB branche ou OTG desactive)\r\n");
     }
 
     printf("Tension Alim/BAT  : %u mV\r\n", s_info.vbat_mv);

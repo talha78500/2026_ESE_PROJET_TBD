@@ -9,6 +9,11 @@ static volatile uint16_t   s_head;                            // Ecrit par l'ISR
 static volatile uint16_t   s_tail;                            // Ecrit par le programme principal
 static volatile uint32_t   s_overflow;
 
+/* Buffer separe (contexte tache) pour les commandes venues d'une autre source (USART3/BLE) */
+static uint8_t             s_ext_buf[UART_CONSOLE_RX_BUF_SIZE];
+static uint16_t            s_ext_head;
+static uint16_t            s_ext_tail;
+
 bool uart_console_init(UART_HandleTypeDef *huart)
 {
     if (huart == NULL) return false;
@@ -17,17 +22,42 @@ bool uart_console_init(UART_HandleTypeDef *huart)
     s_head     = 0;
     s_tail     = 0;
     s_overflow = 0;
+    s_ext_head = 0;
+    s_ext_tail = 0;
 
     return (HAL_UART_Receive_IT(s_huart, &s_rx_byte, 1) == HAL_OK);
 }
 
+bool uart_console_push_byte(uint8_t byte)
+{
+    uint16_t next = (uint16_t)((s_ext_head + 1U) & RX_MASK);
+    if (next == s_ext_tail) {
+        s_overflow++;
+        return false;
+    }
+
+    s_ext_buf[s_ext_head] = byte;
+    s_ext_head = next;
+    return true;
+}
+
 bool uart_console_read_byte(uint8_t *byte)
 {
-    if (byte == NULL || s_tail == s_head) return false;
+    if (byte == NULL) return false;
 
-    *byte  = s_buf[s_tail];
-    s_tail = (uint16_t)((s_tail + 1U) & RX_MASK);
-    return true;
+    if (s_tail != s_head) {
+        *byte  = s_buf[s_tail];
+        s_tail = (uint16_t)((s_tail + 1U) & RX_MASK);
+        return true;
+    }
+
+    if (s_ext_tail != s_ext_head) {
+        *byte      = s_ext_buf[s_ext_tail];
+        s_ext_tail = (uint16_t)((s_ext_tail + 1U) & RX_MASK);
+        return true;
+    }
+
+    return false;
 }
 
 uint32_t uart_console_get_overflow_count(void)

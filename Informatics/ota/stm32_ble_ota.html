@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>OTA STM32 via nRF52840 (BLE)</title>
+  <title>OTA Robot : STM32G431 &amp; nRF52840 (BLE)</title>
   <style>
     :root {
       --bg: #0f172a;
@@ -26,7 +26,7 @@
       line-height: 1.5;
     }
     .container {
-      max-width: 720px;
+      max-width: 820px;
       margin: 0 auto;
       display: grid;
       gap: 16px;
@@ -37,25 +37,10 @@
       border-radius: 12px;
       padding: 18px 20px;
     }
-    h1 {
-      margin: 0 0 4px;
-      font-size: 1.35rem;
-    }
-    h2 {
-      margin: 0 0 12px;
-      font-size: 1.05rem;
-      color: var(--accent);
-    }
-    .sub {
-      color: var(--muted);
-      font-size: 0.9rem;
-    }
-    .row {
-      display: flex;
-      gap: 12px;
-      align-items: center;
-      flex-wrap: wrap;
-    }
+    h1 { margin: 0 0 4px; font-size: 1.35rem; }
+    h2 { margin: 0 0 12px; font-size: 1.05rem; color: var(--accent); }
+    .sub { color: var(--muted); font-size: 0.9rem; }
+    .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
     button {
       border: 0;
       border-radius: 8px;
@@ -66,13 +51,35 @@
       background: var(--accent);
       color: #082f49;
     }
-    button:disabled {
-      opacity: 0.45;
-      cursor: not-allowed;
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    button.secondary { background: #334155; color: var(--text); }
+    button.btn-sm { padding: 5px 10px; font-size: 0.8rem; }
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 10px;
     }
-    button.secondary {
-      background: #334155;
-      color: var(--text);
+    label.chk {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.82rem;
+      color: var(--muted);
+      cursor: pointer;
+      user-select: none;
+    }
+    .target-btn {
+      background: #0f172a;
+      color: var(--muted);
+      border: 1px solid var(--border);
+    }
+    .target-btn.active {
+      background: rgba(56, 189, 248, 0.16);
+      color: var(--accent);
+      border-color: var(--accent);
     }
     .badge {
       padding: 4px 10px;
@@ -97,9 +104,7 @@
       border-color: var(--accent);
       background: rgba(56, 189, 248, 0.08);
     }
-    .progress-wrap {
-      margin-top: 10px;
-    }
+    .progress-wrap { margin-top: 10px; }
     .progress-label {
       display: flex;
       justify-content: space-between;
@@ -107,22 +112,81 @@
       color: var(--muted);
       margin-bottom: 4px;
     }
-    progress {
-      width: 100%;
-      height: 12px;
-      accent-color: var(--accent);
-    }
+    progress { width: 100%; height: 12px; accent-color: var(--accent); }
     pre {
       margin: 0;
       padding: 12px;
       background: #020617;
       border: 1px solid var(--border);
       border-radius: 8px;
-      height: 190px;
+      height: 185px;
       overflow: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
       font-size: 0.82rem;
       color: #cbd5e1;
       white-space: pre-wrap;
+      word-break: break-word;
+    }
+    pre.stm-console {
+      height: 250px;
+      color: #86efac;
+    }
+    pre.stm-console:empty::before {
+      content: "En attente de logs STM32 (USART3 -> BLE)...";
+      color: var(--muted);
+    }
+    .cmd-chips {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      margin-top: 10px;
+    }
+    button.chip {
+      padding: 4px 10px;
+      font-size: 0.78rem;
+      border-radius: 999px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    .cmd-bar {
+      display: flex;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .cmd-input {
+      flex: 1;
+      min-width: 0;
+      padding: 9px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #020617;
+      color: var(--text);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.88rem;
+      outline: none;
+    }
+    .cmd-input:focus { border-color: var(--accent); }
+    .cmd-input:disabled { opacity: 0.5; cursor: not-allowed; }
+    .trim-box {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+    .trim-input {
+      width: 92px;
+      padding: 6px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #020617;
+      color: var(--text);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.85rem;
     }
     .warn-box {
       display: none;
@@ -139,11 +203,11 @@
 <body>
   <div class="container">
     <div class="card">
-      <h1>Mise a jour OTA STM32G431 via nRF52840 (BLE)</h1>
-      <div class="sub">Envoi sans fil en Bluetooth Low Energy vers <code>Robot_STM32_OTA</code>, puis flashage UART vers la STM32.</div>
+      <h1>Mise a jour OTA Robot (BLE) : STM32G431 &amp; nRF52840</h1>
+      <div class="sub">Envoi sans fil en Bluetooth Low Energy vers <code>Robot_STM32_OTA</code> pour reprogrammer la STM32 ou la puce Nordic.</div>
       <div id="btWarn" class="warn-box" style="margin-top:12px;">
         Web Bluetooth indisponible dans ce contexte. Ouvrez cette page via <strong>Chrome ou Edge</strong> sur
-        <code>http://127.0.0.1:8090/stm32_ble_ota.html</code> (lancez <code>start_ble_ota_ui.bat</code>, car Chrome bloque le BLE en <code>file://</code>).
+        <code>http://127.0.0.1:8090/stm32_ble_ota.html</code> (lancez <code>start_ble_ota_ui.bat</code>).
       </div>
     </div>
 
@@ -157,9 +221,16 @@
     </div>
 
     <div class="card">
-      <h2>2. Choisir le firmware STM32 (.bin pour 0x08004000)</h2>
+      <h2>2. Cible &amp; Firmware (.bin)</h2>
+      <div class="row" style="margin-bottom:12px;">
+        <button id="btnTargetStm" class="target-btn active" type="button">Cible : STM32G431 (Informatics.bin)</button>
+        <button id="btnTargetNrf" class="target-btn" type="button">Cible : nRF52840 (zephyr.signed.bin)</button>
+      </div>
+      <div id="targetHint" class="sub" style="margin-bottom:10px;">
+        Mode <strong>STM32G431</strong> : attendez <code>Informatics.bin</code> (application compilee pour <code>0x08004000</code>).
+      </div>
       <div id="dropzone" class="dropzone">
-        Glissez-deposez <strong>Informatics.bin</strong> ici, ou cliquez pour selectionner un fichier
+        Glissez-deposez <strong id="dropExpected">Informatics.bin</strong> ici, ou cliquez pour selectionner un fichier
         <input id="fileInput" type="file" accept=".bin" hidden />
       </div>
       <div id="fileInfo" class="sub" style="margin-top:10px;">Aucun fichier charge.</div>
@@ -174,7 +245,7 @@
 
       <div class="progress-wrap">
         <div class="progress-label">
-          <span>Envoi BLE PC &rarr; nRF52840</span>
+          <span id="bleStageLabel">Envoi BLE PC &rarr; nRF52840</span>
           <span id="blePctLabel">0%</span>
         </div>
         <progress id="bleProg" max="100" value="0"></progress>
@@ -182,7 +253,7 @@
 
       <div class="progress-wrap">
         <div class="progress-label">
-          <span>Programmation UART nRF52840 &rarr; STM32</span>
+          <span id="stage2Label">Programmation UART nRF52840 &rarr; STM32</span>
           <span id="stmPctLabel">0%</span>
         </div>
         <progress id="stmProg" max="100" value="0"></progress>
@@ -190,8 +261,63 @@
     </div>
 
     <div class="card">
-      <h2>Journal</h2>
+      <h2>Journal OTA</h2>
       <pre id="log"></pre>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <div class="row" style="gap:8px;">
+          <h2 style="margin:0;">Console STM32 (USART3 en direct)</h2>
+          <span id="stmLogCount" class="badge">0 lignes</span>
+        </div>
+        <div class="row" style="gap:8px;">
+          <label class="chk"><input id="chkStmTime" type="checkbox" checked /> Horodatage</label>
+          <label class="chk"><input id="chkStmScroll" type="checkbox" checked /> Auto-scroll</label>
+          <button id="btnCopyStmLog" class="secondary btn-sm" type="button">Copier</button>
+          <button id="btnClearStmLog" class="secondary btn-sm" type="button">Effacer</button>
+        </div>
+      </div>
+      <div class="trim-box">
+        <span class="sub" style="font-size:0.84rem; color:var(--text);"><strong>Trim M1/M2 :</strong></span>
+        <button id="btnTrimMinus" class="secondary btn-sm" type="button" disabled>-10</button>
+        <input id="trimInput" class="trim-input" type="number" min="-500" max="500" step="5" value="-135" disabled />
+        <button id="btnTrimPlus" class="secondary btn-sm" type="button" disabled>+10</button>
+        <button id="btnApplyTrim" class="btn-sm" type="button" disabled>Appliquer trim</button>
+        <button id="btnResetTrim" class="secondary btn-sm" type="button" disabled>0</button>
+        <span id="trimBadge" class="badge">Trim : -135</span>
+      </div>
+      <div class="trim-box">
+        <span class="sub" style="font-size:0.84rem; color:var(--text);"><strong>Biais roues (G/D) :</strong></span>
+        <button id="btnBiasMinus" class="secondary btn-sm" type="button" disabled>-1</button>
+        <input id="biasInput" class="trim-input" type="number" min="-200" max="200" step="0.5" value="5.1" disabled />
+        <button id="btnBiasPlus" class="secondary btn-sm" type="button" disabled>+1</button>
+        <button id="btnApplyBias" class="btn-sm" type="button" disabled>Appliquer biais</button>
+        <button id="btnResetBias" class="secondary btn-sm" type="button" disabled>0</button>
+        <span id="biasBadge" class="badge">Biais : +5.1</span>
+        <span class="sub" style="font-size:0.78rem;">(+ corrige derive gauche)</span>
+      </div>
+      <pre id="stmLog" class="stm-console"></pre>
+      <div class="cmd-chips">
+        <span class="sub" style="font-size:0.8rem;">Raccourcis :</span>
+        <button type="button" class="secondary chip cmd-quick" data-cmd="help" disabled>help</button>
+        <button type="button" class="secondary chip cmd-quick" data-cmd="status" disabled>status</button>
+        <button type="button" class="secondary chip cmd-quick" data-cmd="odom" disabled>odom</button>
+        <button type="button" class="secondary chip cmd-quick" data-cmd="odom reset" disabled>odom reset</button>
+        <button type="button" class="secondary chip cmd-quick" data-cmd="motor all 300" disabled>motor all 300</button>
+        <button type="button" class="secondary chip cmd-quick" data-cmd="cruise 300" disabled>cruise 300</button>
+        <button type="button" class="secondary chip cmd-quick" data-cmd="power" disabled>power</button>
+        <button type="button" class="secondary chip cmd-quick" data-cmd="battery" disabled>battery</button>
+        <button type="button" class="secondary chip cmd-quick" data-cmd="charge" disabled>charge</button>
+        <button type="button" class="secondary chip cmd-quick" data-cmd="charge off" disabled>charge off</button>
+        <button type="button" class="secondary chip cmd-quick" data-cmd="boost" disabled>boost</button>
+        <button type="button" class="secondary chip cmd-quick" data-cmd="stop" disabled>stop</button>
+      </div>
+      <form id="stmCmdForm" class="cmd-bar">
+        <input id="stmCmdInput" class="cmd-input" type="text" maxlength="120"
+               placeholder="Commande shell STM32 (ex: help, motor 1 200, move 100, stop)..." disabled />
+        <button id="btnSendCmd" type="submit" disabled>Envoyer</button>
+      </form>
     </div>
   </div>
 
@@ -201,25 +327,31 @@
     const DATA_UUID = "7b5a0003-3c91-4d2e-9a4b-8f12c0e5d100";
 
     const STM32_APP_ADDR = 0x08004000;
-    const STM32_APP_MAX  = 112 * 1024;
+    const STM32_APP_MAX_DEFAULT = 112 * 1024;
+    const NRF_SLOT1_MAX_DEFAULT = 444 * 1024;
+    const MCUBOOT_MAGIC = 0x96f3b83d;
 
-    const BLE_CMD_BEGIN  = 0x01;
-    const BLE_CMD_COMMIT = 0x02;
-    const BLE_CMD_ABORT  = 0x03;
+    const BLE_CMD_BEGIN       = 0x01;
+    const BLE_CMD_COMMIT      = 0x02;
+    const BLE_CMD_ABORT       = 0x03;
+    const BLE_CMD_NRF_BEGIN   = 0x04;
+    const BLE_CMD_NRF_COMMIT  = 0x05;
+    const BLE_CMD_STM32_SHELL = 0x06;
 
     const BLE_EVT_BEGIN_ACK       = 0x81;
     const BLE_EVT_ERROR           = 0x82;
     const BLE_EVT_FLASH_PROGRESS  = 0x83;
     const BLE_EVT_FLASH_DONE      = 0x84;
     const BLE_EVT_COMMIT_ACCEPTED = 0x85;
+    const BLE_EVT_STM32_LOG       = 0x86;
 
     const STM_STATUS_MSG = {
-      0: "OK : STM32 reprogrammee et redemarree",
+      0: "OK : firmware programme et redemarre",
       1: "ERR_PARAM : parametres ou taille invalide",
-      2: "ERR_SYNC : le bootloader STM32 n'a pas repondu (verifiez P0.06/P0.08 et bootloader)",
-      3: "ERR_BEGIN : effacement Flash STM32 refuse",
+      2: "ERR_SYNC : le bootloader STM32 n'a pas repondu",
+      3: "ERR_BEGIN : effacement Flash refuse",
       4: "ERR_DATA : erreur d'ecriture paquet UART",
-      5: "ERR_END : verification CRC32 ou vecteur STM32 echouee",
+      5: "ERR_END : verification CRC32 ou vecteur echouee",
       6: "ERR_PROTO : reponse protocole inattendue"
     };
 
@@ -228,20 +360,85 @@
       2: "Taille firmware invalide",
       3: "Decalage d'offset paquet BLE",
       4: "CRC32 incoherent apres reception BLE",
-      5: "Binaire incompatible avec l'adresse STM32 0x08004000",
+      5: "Image incompatible avec la cible selectionnee",
       6: "Etat BLE invalide",
-      7: "Transfert annule"
+      7: "Transfert annule",
+      8: "Erreur lecture/ecriture Flash interne nRF52840"
     };
 
     const $ = (id) => document.getElementById(id);
+    let target = "stm32";
     let device = null;
     let ctrlChar = null;
     let dataChar = null;
     let fwBytes = null;
+    let fwFileName = "";
     let fwCrc32 = 0;
     let maxWriteBytes = 20;
+    let maxStmSize = STM32_APP_MAX_DEFAULT;
+    let maxNrfSize = NRF_SLOT1_MAX_DEFAULT;
     let isBusy = false;
+    let isSendingCmd = false;
     let pendingWaiter = null;
+    const stmTextDecoder = new TextDecoder("utf-8", { fatal: false });
+    const stmTextEncoder = new TextEncoder();
+    const STM_LOG_MAX_LINES = 1000;
+    let stmRxCarry = "";
+    let stmLogLines = [];
+    let cmdHistory = [];
+    let cmdHistoryIdx = -1;
+
+    function updateStmLogCount() {
+      const n = stmLogLines.length;
+      $("stmLogCount").textContent = `${n} ${n <= 1 ? "ligne" : "lignes"}`;
+    }
+
+    function clearStmLog() {
+      stmRxCarry = "";
+      stmLogLines = [];
+      $("stmLog").textContent = "";
+      updateStmLogCount();
+    }
+
+    function appendStm32LineLocal(line) {
+      const showTime = $("chkStmTime").checked;
+      const now = showTime ? new Date().toLocaleTimeString() : "";
+      stmLogLines.push(showTime ? `[${now}] ${line}` : line);
+      if (stmLogLines.length > STM_LOG_MAX_LINES) {
+        stmLogLines = stmLogLines.slice(stmLogLines.length - STM_LOG_MAX_LINES);
+      }
+      const pre = $("stmLog");
+      pre.textContent = stmLogLines.join("\n") + (stmLogLines.length > 0 ? "\n" : "");
+      if ($("chkStmScroll").checked) {
+        pre.scrollTop = pre.scrollHeight;
+      }
+      updateStmLogCount();
+    }
+
+    function appendStm32LogChunk(text) {
+      const combined = stmRxCarry + text;
+      const parts = combined.split("\n");
+      stmRxCarry = parts.pop();
+      if (parts.length === 0) return;
+
+      for (const raw of parts) {
+        const line = raw.replace(/\r/g, "");
+        if (line.length === 0) continue;
+        const mTrim = line.match(/(?:\[MOTOR\]\s*Trim\s*=|Trim\s*:)\s*([+-]?\d+)/);
+        if (mTrim) {
+          const tVal = Math.max(-500, Math.min(500, parseInt(mTrim[1], 10)));
+          $("trimInput").value = String(tVal);
+          $("trimBadge").textContent = `Trim : ${tVal > 0 ? "+" + tVal : tVal}`;
+        }
+        const mBias = line.match(/(?:\[MOTOR\]\s*Biais roues\s*=|Biais roues\s*\(D\/G\)\s*:)\s*([+-]?\d+(?:\.\d+)?)/);
+        if (mBias) {
+          const bVal = Math.max(-200, Math.min(200, parseFloat(mBias[1])));
+          $("biasInput").value = String(bVal);
+          $("biasBadge").textContent = `Biais : ${bVal > 0 ? "+" + bVal.toFixed(1) : bVal.toFixed(1)}`;
+        }
+        appendStm32LineLocal(line);
+      }
+    }
 
     function addLog(msg) {
       const now = new Date().toLocaleTimeString();
@@ -254,11 +451,83 @@
       el.className = "badge" + (cls ? " " + cls : "");
     }
 
+    function updateTargetUi() {
+      const isStm = (target === "stm32");
+      $("btnTargetStm").classList.toggle("active", isStm);
+      $("btnTargetNrf").classList.toggle("active", !isStm);
+      $("dropExpected").textContent = isStm ? "Informatics.bin" : "zephyr.signed.bin";
+      $("targetHint").innerHTML = isStm
+        ? 'Mode <strong>STM32G431</strong> : fichier attendu <code>Informatics.bin</code> (compile pour <code>0x08004000</code>).'
+        : 'Mode <strong>nRF52840</strong> : fichier attendu <code>zephyr.signed.bin</code> (image MCUboot signee, dossier <code>nrf52840/build/nrf52840/zephyr/</code>).';
+      $("btnFlash").textContent = isStm ? "Flasher la STM32" : "Flasher le nRF52840";
+      $("bleStageLabel").innerHTML = isStm
+        ? "Envoi BLE PC &rarr; nRF52840 (RAM)"
+        : "Envoi BLE + ecriture Flash Slot1 (nRF52840)";
+      $("stage2Label").innerHTML = isStm
+        ? "Programmation UART nRF52840 &rarr; STM32"
+        : "Verification CRC32 &amp; preparation reboot MCUboot";
+    }
+
     function updateUiState() {
       const connected = Boolean(device && device.gatt && device.gatt.connected && ctrlChar && dataChar);
+      const canCmd = connected && !isBusy && !isSendingCmd;
       $("btnConnect").disabled = connected || isBusy;
       $("btnDisconnect").disabled = !connected || isBusy;
+      $("btnTargetStm").disabled = isBusy;
+      $("btnTargetNrf").disabled = isBusy;
       $("btnFlash").disabled = !connected || !fwBytes || isBusy;
+      $("stmCmdInput").disabled = !connected || isBusy;
+      $("btnSendCmd").disabled = !canCmd;
+      $("trimInput").disabled = !connected || isBusy;
+      $("btnTrimMinus").disabled = !canCmd;
+      $("btnTrimPlus").disabled = !canCmd;
+      $("btnApplyTrim").disabled = !canCmd;
+      $("btnResetTrim").disabled = !canCmd;
+      $("biasInput").disabled = !connected || isBusy;
+      $("btnBiasMinus").disabled = !canCmd;
+      $("btnBiasPlus").disabled = !canCmd;
+      $("btnApplyBias").disabled = !canCmd;
+      $("btnResetBias").disabled = !canCmd;
+      document.querySelectorAll(".cmd-quick").forEach((b) => { b.disabled = !canCmd; });
+    }
+
+    async function sendStm32Command(rawText, clearInput = false) {
+      const cmd = (rawText || "").replace(/[\r\n]+/g, "").trim();
+      if (!cmd || !ctrlChar || isBusy || isSendingCmd) return;
+
+      isSendingCmd = true;
+      updateUiState();
+      try {
+        appendStm32LineLocal(`[PC -> BLE] > ${cmd}`);
+        const bytes = stmTextEncoder.encode(cmd + "\n");
+        const chunkCap = Math.max(1, Math.min(128, maxWriteBytes - 1));
+        for (let off = 0; off < bytes.length; off += chunkCap) {
+          const slice = bytes.subarray(off, Math.min(bytes.length, off + chunkCap));
+          const pkt = new Uint8Array(1 + slice.length);
+          pkt[0] = BLE_CMD_STM32_SHELL;
+          pkt.set(slice, 1);
+          await ctrlChar.writeValueWithResponse(pkt);
+        }
+
+        if (cmdHistory.length === 0 || cmdHistory[cmdHistory.length - 1] !== cmd) {
+          cmdHistory.push(cmd);
+          if (cmdHistory.length > 50) cmdHistory.shift();
+        }
+        cmdHistoryIdx = -1;
+        if (clearInput) {
+          $("stmCmdInput").value = "";
+        }
+      } catch (e) {
+        const errMsg = `ERREUR BLE commande "${cmd}" : ${e.message || e}`;
+        addLog(errMsg);
+        appendStm32LineLocal(`[ERREUR] ${errMsg}`);
+      } finally {
+        isSendingCmd = false;
+        updateUiState();
+        if (clearInput && !$("stmCmdInput").disabled) {
+          $("stmCmdInput").focus();
+        }
+      }
     }
 
     function crc32Ieee(bytes) {
@@ -272,18 +541,30 @@
       return (crc ^ 0xFFFFFFFF) >>> 0;
     }
 
-    function validateStm32Image(bytes) {
-      if (bytes.length === 0 || bytes.length > STM32_APP_MAX) {
-        return `Taille invalide (${bytes.length} octets, max ${STM32_APP_MAX})`;
+    function validateImage(bytes, tgt) {
+      if (tgt === "stm32") {
+        if (bytes.length < 8 || bytes.length > maxStmSize) {
+          return `Taille invalide pour STM32 (${bytes.length} octets, max ${maxStmSize})`;
+        }
+        const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+        const msp = dv.getUint32(0, true);
+        const rst = dv.getUint32(4, true);
+        if ((msp & 0x2FFE0000) !== 0x20000000 || msp < 0x20000400 || msp > 0x20008000) {
+          return `MSP initial invalide (0x${msp.toString(16).padStart(8, "0")})`;
+        }
+        if (rst < STM32_APP_ADDR || rst >= STM32_APP_ADDR + STM32_APP_MAX_DEFAULT || (rst & 1) === 0) {
+          return `Adresse de reset invalide (0x${rst.toString(16).padStart(8, "0")}) — verifiez qu'il s'agit de Informatics.bin (0x08004000)`;
+        }
+        return null;
+      }
+
+      if (bytes.length < 512 || bytes.length > maxNrfSize) {
+        return `Taille invalide pour nRF52840 (${bytes.length} octets, max ${maxNrfSize})`;
       }
       const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-      const msp = dv.getUint32(0, true);
-      const rst = dv.getUint32(4, true);
-      if ((msp & 0x2FFE0000) !== 0x20000000 || msp < 0x20000400 || msp > 0x20008000) {
-        return `MSP initial invalide (0x${msp.toString(16).padStart(8, "0")})`;
-      }
-      if (rst < STM32_APP_ADDR || rst >= STM32_APP_ADDR + STM32_APP_MAX || (rst & 1) === 0) {
-        return `Adresse de reset invalide (0x${rst.toString(16).padStart(8, "0")}) — verifiez qu'il s'agit bien de Informatics.bin (0x08004000) et non du bootloader`;
+      const magic = dv.getUint32(0, true);
+      if (magic !== MCUBOOT_MAGIC) {
+        return `Magic MCUboot absent (0x${magic.toString(16).padStart(8, "0")}, attendu 0x96f3b83d) — utilisez zephyr.signed.bin`;
       }
       return null;
     }
@@ -291,21 +572,37 @@
     async function loadFile(file) {
       if (!file) return;
       const arr = new Uint8Array(await file.arrayBuffer());
-      const err = validateStm32Image(arr);
+      fwFileName = file.name;
+      revalidateLoadedBytes(arr, file.name);
+    }
+
+    function revalidateLoadedBytes(arr, name) {
+      const err = validateImage(arr, target);
       if (err) {
         fwBytes = null;
-        $("fileInfo").textContent = `Fichier rejete : ${err}`;
-        addLog(`ERREUR fichier "${file.name}" : ${err}`);
+        $("fileInfo").textContent = `Fichier rejete (${target.toUpperCase()}) : ${err}`;
+        addLog(`ERREUR fichier "${name}" : ${err}`);
         updateUiState();
         return;
       }
       fwBytes = arr;
       fwCrc32 = crc32Ieee(arr);
       const dv = new DataView(arr.buffer, arr.byteOffset, arr.byteLength);
-      const rst = dv.getUint32(4, true);
+      const extra = (target === "stm32")
+        ? `Reset=0x${dv.getUint32(4, true).toString(16).padStart(8, "0")}`
+        : `MCUboot Magic OK`;
       $("fileInfo").textContent =
-        `${file.name} — ${arr.length} octets (${(arr.length / 1024).toFixed(1)} Ko) | CRC32=0x${fwCrc32.toString(16).padStart(8, "0").toUpperCase()} | Reset=0x${rst.toString(16).padStart(8, "0")}`;
-      addLog(`Firmware charge : ${file.name} (${arr.length} octets, CRC32=0x${fwCrc32.toString(16).padStart(8, "0")})`);
+        `${name} — ${arr.length} octets (${(arr.length / 1024).toFixed(1)} Ko) | CRC32=0x${fwCrc32.toString(16).padStart(8, "0").toUpperCase()} | ${extra}`;
+      addLog(`Firmware ${target.toUpperCase()} charge : ${name} (${arr.length} octets, CRC32=0x${fwCrc32.toString(16).padStart(8, "0")})`);
+      updateUiState();
+    }
+
+    function selectTarget(newTarget) {
+      if (isBusy || target === newTarget) return;
+      target = newTarget;
+      updateTargetUi();
+      fwBytes = null;
+      $("fileInfo").textContent = "Aucun fichier charge pour cette cible.";
       updateUiState();
     }
 
@@ -346,8 +643,22 @@
         return;
       }
 
+      if (code === BLE_EVT_STM32_LOG) {
+        appendStm32LogChunk(stmTextDecoder.decode(pkt.subarray(1)));
+        return;
+      }
+
       if (pendingWaiter) {
         pendingWaiter(pkt);
+      }
+    }
+
+    async function readCtrlInfo() {
+      const info = await ctrlChar.readValue();
+      maxWriteBytes = Math.max(20, info.getUint16(1, true));
+      maxStmSize = info.getUint32(3, true);
+      if (info.byteLength >= 11) {
+        maxNrfSize = info.getUint32(7, true);
       }
     }
 
@@ -373,15 +684,13 @@
         ctrlChar = await svc.getCharacteristic(CTRL_UUID);
         dataChar = await svc.getCharacteristic(DATA_UUID);
 
+        clearStmLog();
         await ctrlChar.startNotifications();
         ctrlChar.addEventListener("characteristicvaluechanged", onCtrlNotify);
-
-        const info = await ctrlChar.readValue();
-        maxWriteBytes = info.getUint16(1, true);
-        if (maxWriteBytes < 20) maxWriteBytes = 20;
+        await readCtrlInfo();
 
         setBadge($("connBadge"), `Connecte (${device.name || "nRF52840"})`, "ok");
-        addLog(`Connecte. Taille paquet GATT max : ${maxWriteBytes} octets.`);
+        addLog(`Connecte. Paquet GATT max=${maxWriteBytes} o (STM32 max=${Math.round(maxStmSize / 1024)} Ko, nRF max=${Math.round(maxNrfSize / 1024)} Ko).`);
         updateUiState();
       } catch (e) {
         setBadge($("connBadge"), "Erreur", "err");
@@ -395,6 +704,10 @@
       isBusy = true;
       updateUiState();
 
+      const isStm = (target === "stm32");
+      const beginOp = isStm ? BLE_CMD_BEGIN : BLE_CMD_NRF_BEGIN;
+      const commitOp = isStm ? BLE_CMD_COMMIT : BLE_CMD_NRF_COMMIT;
+
       $("bleProg").value = 0;
       $("stmProg").value = 0;
       $("blePctLabel").textContent = "0%";
@@ -402,26 +715,27 @@
       setBadge($("otaBadge"), "Envoi BLE...", "warn");
 
       try {
-        const info = await ctrlChar.readValue();
-        maxWriteBytes = Math.max(20, info.getUint16(1, true));
-        const chunkCap = Math.max(16, maxWriteBytes - 4);
+        await readCtrlInfo();
 
         const beginBuf = new ArrayBuffer(9);
         const beginDv = new DataView(beginBuf);
-        beginDv.setUint8(0, BLE_CMD_BEGIN);
+        beginDv.setUint8(0, beginOp);
         beginDv.setUint32(1, fwBytes.length, true);
         beginDv.setUint32(5, fwCrc32, true);
 
-        const beginWait = waitForNotify([BLE_EVT_BEGIN_ACK], 4000);
+        const beginWait = waitForNotify([BLE_EVT_BEGIN_ACK], 6000);
         await ctrlChar.writeValueWithResponse(beginBuf);
         const beginAck = await beginWait;
         const ackMax = new DataView(beginAck.buffer, beginAck.byteOffset, beginAck.byteLength).getUint16(2, true);
-        const effChunkCap = Math.max(16, Math.min(chunkCap, Math.max(20, ackMax) - 4));
+        const effChunkCap = Math.max(16, Math.min(491, Math.max(20, ackMax) - 4));
+        const burstLen = isStm ? 14 : 16;
+        const canWwr = typeof dataChar.writeValueWithoutResponse === "function";
 
-        addLog(`Debut transfert BLE (${fwBytes.length} octets, blocs de ${effChunkCap} octets)...`);
+        addLog(`Debut transfert BLE vers ${isStm ? "STM32" : "nRF52840"} (${fwBytes.length} octets, blocs de ${effChunkCap} o)...`);
 
         const t0 = performance.now();
         let offset = 0;
+        let pktIdx = 0;
         let lastUiPct = -1;
 
         while (offset < fwBytes.length) {
@@ -430,8 +744,16 @@
           new DataView(pkt.buffer).setUint32(0, offset, true);
           pkt.set(fwBytes.subarray(offset, offset + n), 4);
 
-          await dataChar.writeValueWithResponse(pkt);
+          const isLast = (offset + n) >= fwBytes.length;
+          const needRsp = !canWwr || isLast || ((pktIdx % burstLen) === (burstLen - 1));
+          if (needRsp) {
+            await dataChar.writeValueWithResponse(pkt);
+          } else {
+            await dataChar.writeValueWithoutResponse(pkt);
+          }
+
           offset += n;
+          pktIdx++;
 
           const pct = Math.floor((offset * 100) / fwBytes.length);
           if (pct !== lastUiPct) {
@@ -441,27 +763,35 @@
           }
         }
 
-        const dtSec = ((performance.now() - t0) / 1000).toFixed(2);
-        addLog(`Envoi BLE termine en ${dtSec} s. Verification CRC et flashage STM32...`);
-        setBadge($("otaBadge"), "Flashage STM32...", "warn");
+        const dtBleSec = (performance.now() - t0) / 1000;
+        const kbps = (fwBytes.length / 1024 / Math.max(dtBleSec, 0.001)).toFixed(1);
+        addLog(`Envoi BLE termine en ${dtBleSec.toFixed(2)} s (${kbps} Ko/s). Finalisation ${isStm ? "STM32" : "MCUboot"}...`);
+        setBadge($("otaBadge"), isStm ? "Flashage STM32..." : "Validation Slot1...", "warn");
 
+        const tStage2 = performance.now();
         const commitWait = waitForNotify([BLE_EVT_COMMIT_ACCEPTED], 5000);
-        await ctrlChar.writeValueWithResponse(new Uint8Array([BLE_CMD_COMMIT]));
+        await ctrlChar.writeValueWithResponse(new Uint8Array([commitOp]));
         await commitWait;
 
         const doneWait = waitForNotify([BLE_EVT_FLASH_DONE], 60000);
         const donePkt = await doneWait;
+        const dtStage2 = ((performance.now() - tStage2) / 1000).toFixed(2);
+        const dtTotal = ((performance.now() - t0) / 1000).toFixed(2);
         const st = donePkt[1];
         const msg = STM_STATUS_MSG[st] || `Code inconnu (${st})`;
 
         if (st === 0) {
           $("stmProg").value = 100;
           $("stmPctLabel").textContent = "100%";
-          setBadge($("otaBadge"), "Succes !", "ok");
-          addLog(`SUCCES : ${msg}`);
+          setBadge($("otaBadge"), `Succes (${dtTotal} s)`, "ok");
+          if (isStm) {
+            addLog(`SUCCES STM32 en ${dtTotal} s (BLE ${dtBleSec.toFixed(2)} s + UART ${dtStage2} s) : ${msg}`);
+          } else {
+            addLog(`SUCCES nRF52840 en ${dtTotal} s : image validee en Slot1. Le nRF52840 redemarre (~5-10 s pour le swap MCUboot), puis vous pourrez le reconnecter.`);
+          }
         } else {
-          setBadge($("otaBadge"), "Echec STM32", "err");
-          addLog(`ECHEC STM32 : ${msg}`);
+          setBadge($("otaBadge"), "Echec", "err");
+          addLog(`ECHEC : ${msg}`);
         }
       } catch (e) {
         setBadge($("otaBadge"), "Erreur", "err");
@@ -482,9 +812,94 @@
       $("btnConnect").disabled = true;
     }
 
+    updateTargetUi();
     $("btnConnect").addEventListener("click", connectBle);
     $("btnDisconnect").addEventListener("click", () => device && device.gatt.disconnect());
+    $("btnTargetStm").addEventListener("click", () => selectTarget("stm32"));
+    $("btnTargetNrf").addEventListener("click", () => selectTarget("nrf52"));
     $("btnFlash").addEventListener("click", flashFirmware);
+    $("btnClearStmLog").addEventListener("click", clearStmLog);
+    $("btnCopyStmLog").addEventListener("click", async () => {
+      const txt = $("stmLog").textContent;
+      if (!txt) return;
+      try {
+        await navigator.clipboard.writeText(txt);
+        addLog("Console STM32 copiee dans le presse-papiers.");
+      } catch (e) {
+        addLog(`Copie impossible : ${e.message || e}`);
+      }
+    });
+    $("stmCmdForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      sendStm32Command($("stmCmdInput").value, true);
+    });
+    function clampTrim(v) {
+      const n = parseInt(v, 10);
+      return Number.isNaN(n) ? 0 : Math.max(-500, Math.min(500, n));
+    }
+    $("btnApplyTrim").addEventListener("click", () => {
+      const t = clampTrim($("trimInput").value);
+      $("trimInput").value = String(t);
+      sendStm32Command(`trim ${t}`, false);
+    });
+    $("btnTrimMinus").addEventListener("click", () => {
+      const t = clampTrim(Number($("trimInput").value) - 10);
+      $("trimInput").value = String(t);
+      sendStm32Command(`trim ${t}`, false);
+    });
+    $("btnTrimPlus").addEventListener("click", () => {
+      const t = clampTrim(Number($("trimInput").value) + 10);
+      $("trimInput").value = String(t);
+      sendStm32Command(`trim ${t}`, false);
+    });
+    $("btnResetTrim").addEventListener("click", () => {
+      $("trimInput").value = "0";
+      sendStm32Command("trim 0", false);
+    });
+    function clampBias(v) {
+      const n = parseFloat(v);
+      return Number.isNaN(n) ? 0 : Math.max(-200, Math.min(200, Math.round(n * 10) / 10));
+    }
+    $("btnApplyBias").addEventListener("click", () => {
+      const b = clampBias($("biasInput").value);
+      $("biasInput").value = b.toFixed(1);
+      sendStm32Command(`bias ${b.toFixed(1)}`, false);
+    });
+    $("btnBiasMinus").addEventListener("click", () => {
+      const b = clampBias(Number($("biasInput").value) - 1.0);
+      $("biasInput").value = b.toFixed(1);
+      sendStm32Command(`bias ${b.toFixed(1)}`, false);
+    });
+    $("btnBiasPlus").addEventListener("click", () => {
+      const b = clampBias(Number($("biasInput").value) + 1.0);
+      $("biasInput").value = b.toFixed(1);
+      sendStm32Command(`bias ${b.toFixed(1)}`, false);
+    });
+    $("btnResetBias").addEventListener("click", () => {
+      $("biasInput").value = "0.0";
+      sendStm32Command("bias 0", false);
+    });
+    document.querySelectorAll(".cmd-quick").forEach((btn) => {
+      btn.addEventListener("click", () => sendStm32Command(btn.dataset.cmd, false));
+    });
+    $("stmCmdInput").addEventListener("keydown", (e) => {
+      if (cmdHistory.length === 0) return;
+      if (e.key === "ArrowUp") {
+        e.preventDefault();
+        cmdHistoryIdx = (cmdHistoryIdx === -1) ? (cmdHistory.length - 1) : Math.max(0, cmdHistoryIdx - 1);
+        $("stmCmdInput").value = cmdHistory[cmdHistoryIdx];
+      } else if (e.key === "ArrowDown") {
+        e.preventDefault();
+        if (cmdHistoryIdx === -1) return;
+        if (cmdHistoryIdx >= cmdHistory.length - 1) {
+          cmdHistoryIdx = -1;
+          $("stmCmdInput").value = "";
+        } else {
+          cmdHistoryIdx++;
+          $("stmCmdInput").value = cmdHistory[cmdHistoryIdx];
+        }
+      }
+    });
 
     const dz = $("dropzone");
     const fi = $("fileInput");

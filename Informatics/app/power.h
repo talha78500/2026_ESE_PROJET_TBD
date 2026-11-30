@@ -52,6 +52,12 @@ bool power_enable_5v_boost(void);
 bool power_enable_charge(uint16_t ichg_ma, uint16_t iinlim_ma);
 
 /**
+ * @brief Desactive la charge batterie (CHG_CONFIG = 0) et repasse en STANDBY sans activer le Boost 5V
+ * @return true si la sequence I2C a reussi
+ */
+bool power_disable_charge(void);
+
+/**
  * @brief Met à jour les mesures et vérifie l'état et les fautes du système d'alimentation
  *        À appeler périodiquement (ex: toutes les 1 à 3 secondes) ou après un changement d'état.
  */
@@ -86,5 +92,11 @@ bool power_is_button_pressed(void);
  *        Détecte un appui long (> 2 secondes) et déclenche l'extinction du robot.
  */
 void power_button_process(void);
+
+/**
+ * @brief Surveille periodiquement le chargeur BQ25896 (toutes les 2 s) et notifie
+ *        automatiquement la console BLE/UART en fin de charge ou au debranchement USB.
+ */
+void power_process(void);
 
 #endif /* APP_POWER_H */

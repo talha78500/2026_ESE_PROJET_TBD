@@ -35,6 +35,14 @@ static bool parse_long(const char *s, long *out){
     return true;
 }
 
+static bool parse_float(const char *s, float *out){
+    char *end = NULL;
+    float v   = strtof(s, &end);
+    if (end == s || *end != '\0') return false;
+    *out = v;
+    return true;
+}
+
 /* "1" -> MOTOR_1, "2" -> MOTOR_2 */
 static bool parse_motor_id(const char *s, motor_id_t *id){
     long v;
@@ -52,8 +60,13 @@ static int cmd_help(int argc, char **argv);
 static int cmd_motor(int argc, char **argv){
     long speed;
 
+    if (argc == 2 && (strcmp(argv[1], "diag") == 0 || strcmp(argv[1], "status") == 0)) {
+        motor_print_diagnostics();
+        return 0;
+    }
+
     if (argc != 3 || !parse_long(argv[2], &speed)) {
-        printf("Usage : motor <1|2|all> <-1000..1000>\r\n");
+        printf("Usage : motor <1|2|all> <-1000..1000> | motor diag\r\n");
         return -1;
     }
     if (speed < -1000 || speed > 1000) {
@@ -62,21 +75,11 @@ static int cmd_motor(int argc, char **argv){
     }
 
     if (strcmp(argv[1], "all") == 0) {
-        // Commande simultanee des 2 moteurs.
-        // Les moteurs etant montes face a face (en miroir) sur le chassis,
-        // la consigne du Moteur 2 est inversee (-speed) pour que les deux roues
-        // tournent dans le meme sens de marche (avance / recul).
-        int16_t speed1 = (int16_t)speed;
-        int16_t speed2 = (int16_t)(-speed);
-
-        bool ok1 = motor_set_speed(MOTOR_1, speed1);
-        bool ok2 = motor_set_speed(MOTOR_2, speed2);
-
-        if (!ok1 || !ok2) {
+        if (!motor_drive((int16_t)speed)) {
             printf("Erreur : moteurs non initialises ou driver en veille\r\n");
             return -1;
         }
-        printf("Moteurs all -> M1: %d, M2: %d\r\n", speed1, speed2);
+        printf("Moteurs all -> consigne: %ld (trim=%+d)\r\n", speed, motor_get_trim());
         return 0;
     }
 
@@ -162,6 +165,52 @@ static int cmd_battery(int argc, char **argv){
     return 0;
 }
 
+static int cmd_charge(int argc, char **argv){
+    long ichg_ma   = 1024;
+    long iinlim_ma = 1500;
+
+    if (argc == 2 && (strcmp(argv[1], "off") == 0 || strcmp(argv[1], "stop") == 0 || strcmp(argv[1], "0") == 0)) {
+        if (!power_disable_charge()) {
+            printf("[POWER] Erreur : impossible de desactiver la charge BQ25896\r\n");
+            return -1;
+        }
+        printf("[POWER] Charge desactivee (STANDBY)\r\n");
+        power_print_diagnostics();
+        return 0;
+    }
+
+    if (argc > 3 ||
+        (argc >= 2 && (!parse_long(argv[1], &ichg_ma) || ichg_ma < 64 || ichg_ma > 3008)) ||
+        (argc == 3 && (!parse_long(argv[2], &iinlim_ma) || iinlim_ma < 100 || iinlim_ma > 3250))) {
+        printf("Usage : charge [off | ichg_ma 64..3008 [iinlim_ma 100..3250]] (defaut: 1024 1500)\r\n");
+        return -1;
+    }
+
+    motor_stop_all();
+    if (!power_enable_charge((uint16_t)ichg_ma, (uint16_t)iinlim_ma)) {
+        printf("[POWER] Erreur : impossible d'activer la charge BQ25896\r\n");
+        return -1;
+    }
+
+    HAL_Delay(150);
+    printf("[POWER] Mode charge active (Ichg=%ld mA, IinLim=%ld mA)\r\n", ichg_ma, iinlim_ma);
+    power_print_diagnostics();
+    return 0;
+}
+
+static int cmd_boost(int argc, char **argv){
+    (void)argc; (void)argv;
+
+    if (!power_enable_5v_boost()) {
+        printf("[POWER] Erreur : impossible d'activer le Boost 5V\r\n");
+        return -1;
+    }
+
+    printf("[POWER] Mode Boost 5V active\r\n");
+    power_print_diagnostics();
+    return 0;
+}
+
 static int cmd_shutdown(int argc, char **argv){
     (void)argc; (void)argv;
     power_shutdown();
@@ -244,17 +293,132 @@ static int cmd_turn(int argc, char **argv){
     return 0;
 }
 
+static int cmd_cruise(int argc, char **argv){
+    long speed;
+
+    if (argc != 2 || !parse_long(argv[1], &speed) || speed < -1000 || speed > 1000) {
+        printf("Usage : cruise <-1000..1000>\r\n");
+        return -1;
+    }
+    if (!motor_cruise((int16_t)speed)) {
+        printf("Erreur : moteurs non initialises ou driver en veille\r\n");
+        return -1;
+    }
+    printf("Croisiere PID+trim -> %ld/1000 (tapez 'stop' pour arreter)\r\n", speed);
+    return 0;
+}
+
+static int cmd_trim(int argc, char **argv){
+    if (argc == 1) {
+        int16_t t    = motor_get_trim();
+        int32_t half = t / 2;
+        printf("[MOTOR] Trim = %+d/1000 (M1 x%.3f, M2 x%.3f)\r\n",
+               t, (double)(1000 - half) / 1000.0, (double)(1000 + (t - half)) / 1000.0);
+        return 0;
+    }
+
+    long val;
+    if (argc != 2 || !parse_long(argv[1], &val) || !motor_set_trim((int16_t)val)) {
+        printf("Usage : trim [<%d..%d>] (ex: trim 40 si M1 > M2)\r\n",
+               -MOTOR_TRIM_MAX, MOTOR_TRIM_MAX);
+        return -1;
+    }
+
+    int16_t t    = motor_get_trim();
+    int32_t half = t / 2;
+    printf("[MOTOR] Trim = %+d/1000 (M1 x%.3f, M2 x%.3f)\r\n",
+           t, (double)(1000 - half) / 1000.0, (double)(1000 + (t - half)) / 1000.0);
+    return 0;
+}
+
+static void print_bias_status(void){
+    float b    = motor_get_wheel_bias();
+    float half = 0.0005f * b;
+    printf("[MOTOR] Biais roues = %+.1f/1000 (M1 x%.4f, M2 x%.4f) [>0 corrige derive gauche]\r\n",
+           (double)b, (double)(1.0f + half), (double)(1.0f - half));
+}
+
+static int cmd_bias(int argc, char **argv){
+    if (argc == 1) {
+        print_bias_status();
+        return 0;
+    }
+
+    float val;
+    if (argc != 2 || !parse_float(argv[1], &val) || !motor_set_wheel_bias(val)) {
+        printf("Usage : bias [<%.0f..%.0f>] (ex: bias 5.1 si derive a gauche)\r\n",
+               (double)(-MOTOR_WHEEL_BIAS_MAX), (double)MOTOR_WHEEL_BIAS_MAX);
+        return -1;
+    }
+
+    print_bias_status();
+    return 0;
+}
+
+static int cmd_odom(int argc, char **argv){
+    if (argc == 2 && strcmp(argv[1], "reset") == 0) {
+        motor_reset_odom();
+        motor_reset_position(MOTOR_1);
+        motor_reset_position(MOTOR_2);
+        printf("[ODOM] Odometrie et compteurs remis a zero\r\n");
+        return 0;
+    }
+    if (argc != 1) {
+        printf("Usage : odom [reset]\r\n");
+        return -1;
+    }
+
+    motor_print_odom();
+    return 0;
+}
+
+static int cmd_pid(int argc, char **argv){
+    if (argc == 1) {
+        motor_pid_cfg_t p = motor_get_pid();
+        printf("[MOTOR] PID = Kp:%.2f Ki:%.2f Kd:%.2f\r\n",
+               (double)p.kp, (double)p.ki, (double)p.kd);
+        return 0;
+    }
+    if (argc == 2 && strcmp(argv[1], "reset") == 0) {
+        motor_set_pid(8.0f, 25.0f, 0.30f);
+        printf("[MOTOR] PID reinitialise : Kp:8.00 Ki:25.00 Kd:0.30\r\n");
+        return 0;
+    }
+    if (argc == 4) {
+        float kp, ki, kd;
+        if (!parse_float(argv[1], &kp) || !parse_float(argv[2], &ki) || !parse_float(argv[3], &kd) ||
+            kp < 0.0f || ki < 0.0f || kd < 0.0f) {
+            printf("Erreur : gains PID invalides (>= 0 attendu)\r\n");
+            return -1;
+        }
+        motor_set_pid(kp, ki, kd);
+        printf("[MOTOR] PID = Kp:%.2f Ki:%.2f Kd:%.2f\r\n",
+               (double)kp, (double)ki, (double)kd);
+        return 0;
+    }
+
+    printf("Usage : pid [<kp> <ki> <kd> | reset]\r\n");
+    return -1;
+}
+
 static const shell_cmd_t s_cmds[] = {
     { "help",     "help",                        "Liste des commandes",               cmd_help     },
-    { "motor",    "motor <1|2|all> <-1000..1000>", "Commande un moteur (pour-mille)", cmd_motor    },
-    { "move",     "move <dist_mm> [vit 1..1000]", "Avance/recule d'une distance (mm)", cmd_move     },
-    { "turn",     "turn <angle_deg> [vit 1..1000]", "Tourne sur place d'un angle (deg)", cmd_turn   },
+    { "motor",    "motor <1|2|all> <-1000..1000>", "Commande boucle ouverte (+trim)", cmd_motor    },
+    { "cruise",   "cruise <-1000..1000>",        "Ligne droite continue sous PID",    cmd_cruise   },
+    { "move",     "move <dist_mm> [vit 1..1000]", "Deplacement PID + trim (mm)",      cmd_move     },
+    { "turn",     "turn <angle_deg> [vit 1..1000]", "Rotation PID sur place (deg)",   cmd_turn     },
+    { "trim",     "trim [-500..500]",            "Affiche/regle correction M1 vs M2", cmd_trim     },
+    { "bias",     "bias [-200..200]",            "Corrige derive G/D roues (mm/tick)", cmd_bias    },
+    { "odom",     "odom [reset]",                "Pose (X,Y,Cap) + ticks M1 vs M2",   cmd_odom     },
+    { "pid",      "pid [kp ki kd | reset]",      "Affiche/regle gains PID",           cmd_pid      },
     { "stop",     "stop [1|2|all]",              "Arret en roue libre",               cmd_stop     },
     { "brake",    "brake <1|2|all>",             "Arret avec frein",                  cmd_brake    },
-    { "status",   "status",                      "Etat des moteurs (vitesse, pos)",   cmd_status   },
-    { "reset",    "reset <1|2|all>",             "Remise a zero de la position",      cmd_reset    },
+    { "status",   "status",                      "Diagnostic moteurs + odom + trim",  cmd_status   },
+    { "reset",    "reset <1|2|all>",             "Remise a zero position brute",      cmd_reset    },
     { "power",    "power",                       "Diagnostic alimentation",           cmd_power    },
     { "battery",  "battery",                     "Diagnostic jauge de batterie",      cmd_battery  },
+    { "charge",   "charge [off | ichg [iinlim]]", "Active/coupe la charge batterie", cmd_charge   },
+    { "boost",    "boost",                       "Active le Boost 5V (OTG)",          cmd_boost    },
     { "ota",      "ota",                         "Redemarre en mode OTA (UART3)",     cmd_ota      },
     { "shutdown", "shutdown",                    "Eteint le robot (Ship Mode)",       cmd_shutdown },
 };

@@ -30,34 +30,33 @@ Une fois tout cette partie validée, la batterie peut être branchée.
 
 ---
 
-## Mise à jour OTA (PC → BLE → nRF52840 → UART → STM32G431)
+## Mise à jour OTA (PC → BLE → nRF52840 & STM32G431)
 
 ### 1. Contexte et architecture
 
-Le PCB ne donnant pas accès aux broches `NRST` et `BOOT0` de la STM32G431RBT6 depuis le nRF52840 (`nice!nano`), la reprogrammation passe exclusivement par la liaison UART reliant les deux microcontrôleurs :
+Le PCB ne donnant pas accès aux broches `NRST` et `BOOT0` de la STM32G431RBT6 depuis le nRF52840 (`nice!nano`), la reprogrammation de la STM32 passe exclusivement par la liaison UART reliant les deux microcontrôleurs :
 
 | Signal | STM32G431RBT6 (`USART3`) | nRF52840 `nice!nano` (`uart0`) | Paramètres |
 | :--- | :--- | :--- | :--- |
-| TX → RX | `PC10` (`USART3_TX`) | `P0.08` (`UART_RX`, pull-up) | `115200` bauds, `8N1` |
+| TX → RX | `PC10` (`USART3_TX`) | `P0.08` (`UART_RX`, pull-up) | `115200` bauds (`8N1`) → `1 Mbps` en OTA |
 | RX ← TX | `PC11` (`USART3_RX`) | `P0.06` (`UART_TX`) | Sans contrôle de flux |
 
-Le nRF52840 ne disposant pas de contrôleur Wi-Fi intégré, la réception sans fil du firmware depuis le PC s'effectue en **Bluetooth Low Energy (BLE)** via une interface Web Bluetooth locale en glisser-déposer.
+Le nRF52840 ne disposant pas de contrôleur Wi-Fi intégré, la réception sans fil des firmwares depuis le PC s'effectue en **Bluetooth Low Energy (BLE)** via une interface Web Bluetooth locale unique permettant de sélectionner la cible (**STM32G431** ou **nRF52840**) :
 
 ```text
 PC (Chrome/Edge : stm32_ble_ota.html)
-        │  BLE GATT ("Robot_STM32_OTA", paquets MTU jusqu'à 244 o)
+        │  BLE GATT ("Robot_STM32_OTA", 2M PHY, MTU 498 o, rafales writeWithoutResponse)
         ▼
-nRF52840 (Zephyr / NCS v2.9.3 : tampon RAM 112 Ko + contrôle CRC32)
-        │  UART 115200 8N1 (P0.06 TX / P0.08 RX)
-        ▼
-STM32G431 (Bootloader permanent 0x08000000 → Flash App 0x08004000)
+nRF52840 (Zephyr / NCS v2.9.3 + MCUboot Swap-without-Scratch)
+   ├── Cible STM32  ──► Tampon RAM 112 Ko + CRC32 ──► UART 1 Mbps EasyDMA ──► Bootloader STM32 (0x08000000) → App (0x08004000)
+   └── Cible Nordic ──► Ecriture directe Slot 1 Flash (0x07D000) + CRC32 + Reboot MCUboot (swap ECDSA-P256 → 0x00E000)
 ```
 
 ---
 
-### 2. Cartographie mémoire STM32G431RBT6
+### 2. Cartographie mémoire STM32G431RBT6 & nRF52840 (`nice!nano`)
 
-La Flash interne (`128 Ko`, `64` pages de `2 Ko`, banque unique) et la SRAM (`32 Ko`) sont partitionnées ainsi :
+#### STM32G431RBT6 (`128 Ko` Flash, `32 Ko` SRAM)
 
 | Zone | Plage d'adresses | Taille | Rôle |
 | :--- | :--- | :--- | :--- |
@@ -66,66 +65,137 @@ La Flash interne (`128 Ko`, `64` pages de `2 Ko`, banque unique) et la SRAM (`32
 | **SRAM applicative** | `0x20000000` – `0x20007FEF` | `32 Ko - 16 o` | Pile, heap et variables (`_estack = 0x20007FF0`) |
 | **Mailbox OTA SRAM** | `0x20007FF0` – `0x20007FFF` | `16 octets` | Drapeau `0xB00710AD` posé avant `NVIC_SystemReset()` pour forcer l'entrée en bootloader |
 
+#### nRF52840 `nice!nano` (`1 Mo` Flash, MCUboot + secours UF2 conservé)
+
+Le partitionnement statique (`Informatics/nrf52840/pm_static.yml`) chaîne **MCUboot** après le MBR Nordic sans toucher au bootloader USB UF2 d'usine (`adafruit_boot`) :
+
+| Partition | Plage d'adresses | Taille | Rôle |
+| :--- | :--- | :--- | :--- |
+| **`nrf5_mbr`** | `0x000000` – `0x000FFF` | `4 Ko` | Master Boot Record Nordic d'origine (conservé) |
+| **`mcuboot`** | `0x001000` – `0x00DFFF` | `52 Ko` | Bootloader MCUboot (`swap-using-move`, ECDSA-P256, ~`30,6 Ko` utilisés) |
+| **`mcuboot_primary`** (`slot0`) | `0x00E000` – `0x07CFFF` | `444 Ko` | En-tête MCUboot (`512` o) + application Zephyr active (`0x00E200..`) |
+| **`mcuboot_secondary`** (`slot1`) | `0x07D000` – `0x0EBFFF` | `444 Ko` | Réception BLE directe de la nouvelle image signée `zephyr.signed.bin` |
+| **`settings_storage`** | `0x0EC000` – `0x0F3FFF` | `32 Ko` | Paramètres / NVS |
+| **`adafruit_boot`** | `0x0F4000` – `0x0FFFFF` | `48 Ko` | Bootloader USB UF2 d'origine (`NICENANO` sur double-reset) conservé |
+
+- **Mécanisme anti-brique (rollback automatique) :** le BLE écrit la nouvelle image dans `mcuboot_secondary` (`flash_img`), vérifie la signature CRC32 + `MCUBOOT_IMAGE_MAGIC` (`0x96f3b83d`), demande un test au prochain boot (`boot_request_upgrade(BOOT_UPGRADE_TEST)`), puis redémarre (`sys_reboot(SYS_REBOOT_COLD)`). Au démarrage suivant dans `slot0`, l'application confirme son bon fonctionnement via `boot_write_img_confirmed()` ; en cas de crash avant confirmation, MCUboot restaure l'image précédente. Le double-reset USB sur `adafruit_boot` reste disponible à tout moment en secours.
+
 ---
 
 ### 3. Protocole série OTA et mécanisme de mise à jour
 
 - **Format de trame (`Informatics/ota/ota_protocol.h`) :**
-  `[0xAA, 0x55, CMD, LEN_LE (2 o), PAYLOAD (0..260 o), CRC32_LE (4 o)]` (CRC-32 IEEE 802.3).
+  `[0xAA, 0x55, CMD, LEN_LE (2 o), PAYLOAD (0..516 o), CRC32_LE (4 o)]` (CRC-32 IEEE 802.3).
   Réponses STM32 fixes sur `4` octets : `[0xAA, 0x55, RSP, ERR]` (`ACK=0x79`, `NACK=0x1F`, `READY=0x5A`, `REBOOTING=0x55`).
 - **Auto-hébergement des mises à jour futures :**
-  Chaque firmware applicatif initialise `ota_init(&huart3)` et appelle `ota_process()` dans la boucle FreeRTOS (`Core/Src/app_freertos.c`). Lorsqu'une trame `OTA_CMD_SYNC` (ou `"$$OTA$$"`, ou la commande shell `ota`) arrive :
+  Chaque firmware applicatif initialise `ota_init(&huart3)` et appelle `ota_process()` dans la boucle FreeRTOS (`Core/Src/app_freertos.c`). Lorsqu'une trame `OTA_CMD_SYNC` (ou `"$$OTA$$"`, ou la commande shell `ota`) arrive à `115200` bauds :
   1. L'application coupe les moteurs (`motor_stop_all()`), répond `OTA_RSP_REBOOTING`, écrit `0xB00710AD` dans la mailbox SRAM et déclenche `NVIC_SystemReset()`.
-  2. Le bootloader démarre, détecte la mailbox, efface `0` et répond `OTA_RSP_READY`. *(Au boot normal sans mailbox, il attend `350 ms` un `SYNC` éventuel avant de sauter vers l'app valide.)*
-  3. **`OTA_CMD_BEGIN`** : transmet la taille totale et le CRC32 ; le bootloader efface uniquement les pages applicatives nécessaires (`>= page 8`).
-  4. **`OTA_CMD_DATA`** : transfère le `.bin` par blocs de `256` octets max (écriture double-word `64 bits`, retry idempotent jusqu'à `3` tentatives).
-  5. **`OTA_CMD_END`** : recalcule le CRC32 sur toute la zone écrite, vérifie le vecteur `MSP`/`Reset_Handler` à `0x08004000`, puis exécute `jump_to_app()`.
-- **Cohabitation avec les `printf` :** `_write()` envoie aussi les sorties texte sur `USART3`. Le décodeur côté nRF52840 ignore les octets hors trame `[0xAA, 0x55, ...]` pendant l'OTA et relaie les lignes `[STM32] ...` sur la console USB de la `nice!nano` au repos.
+  2. Le bootloader démarre à `170 MHz`, détecte la mailbox, l'efface et répond `OTA_RSP_READY` à `115200` bauds. *(Au boot normal sans mailbox, il attend `350 ms` un `SYNC` éventuel avant de sauter vers l'app valide.)*
+  3. **`OTA_CMD_SET_BAUD`** : le nRF52840 négocie le passage à **`1 000 000` bauds (`1 Mbps`)** dès que le bootloader est prêt *(retour automatique à `115200` en fin d'OTA, sur `ABORT`, ou après `3 s` sans trame).*
+  4. **`OTA_CMD_BEGIN`** : transmet la taille totale et le CRC32 ; le bootloader efface uniquement les pages applicatives nécessaires (`>= page 8`).
+  5. **`OTA_CMD_DATA`** : transfère le `.bin` par blocs de **`512` octets max** (écriture double-word `64 bits`, retry idempotent jusqu'à `3` tentatives).
+  6. **`OTA_CMD_END`** : recalcule le CRC32 sur toute la zone écrite, vérifie le vecteur `MSP`/`Reset_Handler` à `0x08004000`, puis exécute `jump_to_app()`.
+- **Cohabitation avec les `printf`, remontée BLE & shell distant :** `_write()` envoie aussi les sorties texte sur `USART3` à `115200` bauds. Le décodeur côté nRF52840 ignore les octets hors trame `[0xAA, 0x55, ...]` pendant l'OTA et relaie au repos chaque ligne `[STM32] ...` à la fois sur la console USB de la `nice!nano` et en BLE (`BLE_EVT_STM32_LOG = 0x86`, avec rejeu d'un historique circulaire de `2 Ko` à la connexion) vers la console en direct de `stm32_ble_ota.html`. En sens inverse, les commandes saisies dans `stm32_ble_ota.html` (`BLE_CMD_STM32_SHELL = 0x06`, avec écho `[PC -> BLE] > ...` dans la console) sont envoyées par UART3 à la STM32 et injectées dans `uart_console` / `shell_process()` (en parallèle du port série ST-Link `USART2`). Côté STM32, `ota_init()` purge les drapeaux d'erreur `ORE`/`FE`/`NE`/`PE` avant d'armer `HAL_UART_Receive_IT()`, et `ota_process()` réarme automatiquement la réception `USART3` si `RxState == HAL_UART_STATE_READY`.
 
 ---
 
-### 4. Inventaire des fichiers ajoutés et modifiés
+### 4. Optimisations de débit (réduction du temps total)
+
+Lors des premiers essais (`~40 s` pour `72,6 Ko` : `28,25 s` en BLE + `~11–12 s` en UART/Flash), le goulot venait principalement des acquittements BLE paquet par paquet et du débit série `115200` bauds. Les optimisations suivantes ont été ajoutées :
+
+- **Envoi BLE en pipeline sans ACK par paquet (`stm32_ble_ota.html`) :** remplacement de `writeValueWithResponse()` sur chaque bloc par des rafales en `writeValueWithoutResponse()` (`14` paquets pour la STM32, `16` paquets pour le nRF52840) suivis d'1 barrière `writeValueWithResponse()` (l'offset et le CRC32 final garantissent toujours l'intégrité).
+- **Augmentation de la MTU et bande passante BLE (`prj.conf`, `stm32_ble_ota.c`) :**
+  - MTU L2CAP portée de `247` à **`498` octets** (blocs firmware de `491` o utiles au lieu de `240` o), buffers ACL RX à `502` o (`16` buffers) et `BT_CTLR_SDC_RX_PACKET_COUNT=6`.
+  - Passage au **PHY 2 Mbps** (`bt_conn_le_phy_update` vers `BT_CONN_LE_PHY_PARAM_2M`) + Data Length Extension **`251` octets** + intervalle préférentiel **`7,5–10 ms`** (`PREF_MIN_INT=6`, `PREF_MAX_INT=8`, négociation déclenchée au bout de **`500 ms`** au lieu de `5000 ms`).
+- **Pipeline asynchrone RAM ↔ Flash pour l'OTA du nRF52840 (`stm32_ble_ota.c`, `prj.conf`) :**
+  - Réutilisation des `112 Ko` de `s_fw_buf` en **ring-buffer** (`ring_buf`) : le thread BLE `BT RX` copie uniquement en RAM sans jamais bloquer sur la NVMC, tandis que le thread worker (`s_ble_flash_tid`) écrit `slot1` en parallèle par pages de **`4096` octets** (`CONFIG_IMG_BLOCK_BUF_SIZE=4096`).
+  - Activation de l'effacement fractionné matériel NVMC (`CONFIG_SOC_FLASH_NRF_PARTIAL_ERASE=y`, tranches de `3 ms`) pour que les effacements Flash s'intercalent entre les paquets BLE sans geler la radio pendant `90 ms` par page.
+- **UART négocié à `1 Mbps` sans casser la console `115200` (`ota_protocol.h`, `nrf52840_stm32_ota.c`, `boot_main.c`) :**
+  - Ajout de `OTA_CMD_SET_BAUD` (`1000000` bauds, `0,00 %` d'erreur de diviseur à la fois sur STM32 à `170 MHz` et sur nRF52840 `UARTE0`), multipliant par ~8,7 la vitesse filaire uniquement pendant le transfert Flash.
+  - Doublement de la taille des blocs UART de **`256` → `512` octets** (2× moins d'allers-retours `ACK`).
+- **Émission EasyDMA côté nRF52840 (`stm32_ota_zephyr.c`, `prj.conf`) :** remplacement de l'envoi bloquant octet par octet (`uart_poll_out`) par `uart_fifo_fill()` sous interruption avec buffer TX de **`528` octets** (une trame complète part en un seul transfert EasyDMA).
+- **Bootloader STM32 à `170 MHz` + FIFO + `-O2` (`boot_main.c`, `CMakeLists.txt`) :**
+  - Montée en fréquence PLL à **`170 MHz`** (HSE 16 MHz avec repli HSI 16 MHz) au lieu de `16 MHz` HSI, + activation de la **FIFO RX matérielle 8 octets** (`HAL_UARTEx_EnableFifoMode`) et broches `GPIO_SPEED_FREQ_VERY_HIGH` pour tenir `1 Mbps` sans overrun.
+  - Compilation du bootloader en **`-O2`** et timeout `OTA_CMD_END` porté à `5000 ms` *(auparavant `500 ms`, ce qui faisait expirer le calcul CRC32 à 16 MHz `-O0`)*.
+
+---
+
+### 5. Inventaire des fichiers ajoutés et modifiés
 
 #### Côté STM32 & CMake (`Informatics/`)
-- `ota/ota_protocol.h` : constantes, cartographie, CRC32 et format de trames partagés STM32 / nRF52840.
-- `bootloader/boot_main.c` & `bootloader/STM32G431xx_BOOT.ld` : bootloader UART3 autonome (`16 Ko`, compilé en `-O2`).
-- `app/ota.h` & `app/ota.c` : écoute `USART3` sous interruption, détection `SYNC`/`$$OTA$$`, arrêt moteurs et bascule vers le bootloader.
+- `ota/ota_protocol.h` : constantes, cartographie, CRC32, `OTA_FAST_UART_BAUDRATE` (`1 Mbps`), `OTA_DATA_CHUNK_MAX` (`512` o) et `OTA_CMD_SET_BAUD`.
+- `bootloader/boot_main.c` & `bootloader/STM32G431xx_BOOT.ld` : bootloader UART3 autonome (`16 Ko`, PLL `170 MHz`, FIFO RX, changement de débit dynamique, compilé en `-O2`).
+- `app/ota.h` & `app/ota.c` : écoute `USART3` sous interruption avec purge initiale (`ORE`/`FE`/`NE`/`PE`) et réarmement auto dans `ota_process()`, détection `SYNC`/`$$OTA$$`, arrêt moteurs, bascule vers le bootloader et routage des caractères shell (`USART3`) vers `uart_console_push_byte()`.
 - `STM32G431xx_FLASH.ld` : décalage Flash de l'application à `0x08004000` (`112 Ko`) et réservation des `16` derniers octets de SRAM.
-- `CMakeLists.txt` : ajout des sources OTA, génération automatique de `Informatics.bin` et de la cible `Informatics_Bootloader` (`Informatics_Bootloader.elf` / `.bin`).
-- `Core/Src/main.c`, `Core/Src/app_freertos.c`, `Core/Src/stm32g4xx_it.c`, `Core/Src/stm32g4xx_hal_msp.c` : redirection `SCB->VTOR = OTA_APP_ADDR`, diffusion `printf` sur `USART2` + `USART3`, init/polling OTA et callback `USART3`.
-- `bsp/uart_console.h`, `bsp/uart_console.c`, `app/shell.c` : routage des callbacks HAL secondaires vers `ota.c` et ajout de la commande shell `ota`.
+- `CMakeLists.txt` : ajout des sources OTA, génération automatique de `Informatics.bin` et de la cible `Informatics_Bootloader` (`-O2`, `.elf` / `.bin`).
+- `Core/Src/main.c`, `Core/Src/app_freertos.c`, `Core/Src/stm32g4xx_it.c`, `Core/Src/stm32g4xx_hal_msp.c` : redirection `SCB->VTOR = OTA_APP_ADDR`, diffusion `printf` sur `USART2` + `USART3`, init/polling OTA, `power_process()` (notification fin de charge BQ25896) et callback `USART3`.
+- `app/motor.h` & `app/motor.c` : auto-détection de polarité encodeurs (`s_enc_cmd_sign[]`), odométrie différentielle 2D RK2 (`motor_odom_t` : `x_mm`, `y_mm`, `theta_deg`, `wheel_ticks[]`, `tick_diff`), PID différentiel (`Kp`/`Ki`/`Kd`, terme dérivé filtré + anti-windup), mode continu `motor_cruise()`, compensation `trim` (`-500..+500` ‰), biais roues G/D (`bias`, `-200..+200` ‰, défaut `+5,1` ‰) et calcul de suggestion de `trim` dans `motor_print_diagnostics()`.
+- `bsp/uart_console.h`, `bsp/uart_console.c`, `app/shell.c` : routage des callbacks HAL secondaires vers `ota.c`, buffer secondaire `USART3` (`uart_console_push_byte()`) et commandes shell `ota`, `motor`, `cruise`, `trim`, `bias`, `odom`, `pid`, `charge` et `boost`.
 
 #### Côté nRF52840 Zephyr (`Informatics/nrf52840/`)
-- `app.overlay` : configuration Devicetree de `&uart0` (`stm32-uart`) à `115200 8N1` sur `P0.06` (TX) et `P0.08` (RX).
-- `prj.conf` & `CMakeLists.txt` : activation UART par interruption, `ring_buf`, logs USB CDC ACM et stack BLE SoftDevice (`CONFIG_BT=y`, `CONFIG_BT_CTLR=y`, `CONFIG_BT_L2CAP_TX_MTU=247`).
-- `../ota/nrf52840_stm32_ota.h` & `../ota/nrf52840_stm32_ota.c` : pilote portable maître OTA UART (`nrf_stm32_ota_flash()`).
-- `src/stm32_ota_zephyr.h` & `src/stm32_ota_zephyr.c` : backend Zephyr (ISR UART, `ring_buf` 512 o, mutex OTA).
-- `src/stm32_ble_ota.h` & `src/stm32_ble_ota.c` : service GATT BLE (`7b5a0001..0003-3c91-4d2e-9a4b-8f12c0e5d100`, périphérique `Robot_STM32_OTA`), réception en RAM (`112 Ko`), vérification CRC32 + en-tête STM32, et thread dédié de flashage UART avec notifications de progression.
-- `src/stm32_fw_image.h` & `src/main.c` : point d'entrée Zephyr, option d'image embarquée pour test autonome, et relais des logs STM32.
+- `app.overlay` : configuration Devicetree de `&uart0` (`stm32-uart`) sur `P0.06`/`P0.08` et partitions Flash `slot0_partition` / `slot1_partition`.
+- `prj.conf` & `CMakeLists.txt` : UART TX EasyDMA `528` o, `ring_buf` RX, logs USB CDC ACM, pile `3072` o, BLE SoftDevice haut débit (MTU `498`, PHY 2M, DLE `251`, `ACL_RX=16`, `SDC_RX=6`, intervalle `7,5–10 ms` à `500 ms`), `CONFIG_BOOTLOADER_MCUBOOT`, `CONFIG_IMG_BLOCK_BUF_SIZE=4096` et `CONFIG_SOC_FLASH_NRF_PARTIAL_ERASE=y` (`3 ms`).
+- `sysbuild.conf`, `pm_static.yml`, `sysbuild/mcuboot.conf`, `sysbuild/mcuboot.overlay`, `sysbuild/CMakeLists.txt` : activation Sysbuild de MCUboot (`swap-using-move` ECDSA-P256), cartographie Flash statique 1 Mo préservant MBR et `adafruit_boot`, allègement MCUboot sans USB CDC (`30,6 Ko`), et génération automatique de l'image combinée `merged.uf2`.
+- `boards/others/nice_nano/board.yml` & `board.cmake` : extension locale déclarant le runner `uf2` pour `Partition Manager` / `west flash`.
+- `../ota/nrf52840_stm32_ota.h` & `../ota/nrf52840_stm32_ota.c` : pilote portable maître OTA UART (`nrf_stm32_ota_flash()`, négociation `1 Mbps` + fallback `115200`, timeout `END` `5000 ms`).
+- `src/stm32_ota_zephyr.h` & `src/stm32_ota_zephyr.c` : backend Zephyr (ISR RX `ring_buf` 1024 o, TX `uart_fifo_fill` EasyDMA, envoi de commandes shell `stm32_ota_zephyr_send_bytes()`, changement de débit runtime, mutex OTA).
+- `src/stm32_ble_ota.h` & `src/stm32_ble_ota.c` : service GATT BLE multi-cibles (`7b5a0001..0003-3c91-4d2e-9a4b-8f12c0e5d100`, `Robot_STM32_OTA`, PHY 2M + DLE) gérant la STM32 (tampon RAM 112 Ko → UART), le nRF52840 (ring-buffer RAM `112 Ko` → worker asynchrone `flash_img` sur `mcuboot_secondary` + contrôle CRC32 + `boot_request_upgrade` + reboot), la remontée des logs STM32 (`BLE_EVT_STM32_LOG`, historique `2 Ko`) et l'envoi de commandes shell (`BLE_CMD_STM32_SHELL = 0x06` avec trace `LOG_INF`).
+- `src/stm32_fw_image.h` & `src/main.c` : point d'entrée Zephyr, confirmation automatique d'image MCUboot (`boot_write_img_confirmed()`), clignotement de la LED bleue (`P0.15`) à la réception des logs STM32, et relais vers USB + BLE (`stm32_ble_ota_send_log`).
 
 #### Côté PC (`Informatics/ota/`)
-- `stm32_ble_ota.html` : interface Web Bluetooth (glisser-déposer `.bin`, contrôle de l'adresse de reset `>= 0x08004000`, adaptation automatique au MTU BLE, barres de progression BLE et UART).
+- `stm32_ble_ota.html` : interface Web Bluetooth unifiée avec sélecteur de cible (**STM32G431** `Informatics.bin` ou **nRF52840** `zephyr.signed.bin`), validation d'en-tête (`0x08004000+` ou magic MCUboot `0x96f3b83d`), rafales `writeValueWithoutResponse` + adaptation auto MTU, chronomètre, barres de progression, **Console STM32 (USART3 en direct)** (horodatage, auto-scroll, écho `[PC -> BLE]`, erreurs BLE inline, copie/effacement, raccourcis `help`/`status`/`power`/`battery`/`charge`/`boost`/`stop`/`odom`/`odom reset`/`motor all 300`/`cruise 300`, historique ↑/↓) et panneaux **Trim M1/M2** + **Biais roues (G/D)** synchronisés avec les logs STM32.
 - `start_ble_ota_ui.bat` : lance un serveur HTTP local sur `http://127.0.0.1:8090/stm32_ble_ota.html` (requis par Chrome/Edge pour autoriser Web Bluetooth).
 
 ---
 
-### 5. Procédure de déploiement et d'utilisation
+### 6. Procédure de déploiement et d'utilisation
 
-1. **Première programmation du bootloader STM32 (1 seule fois via ST-Link) :**
+1. **Programmation du bootloader STM32 (via ST-Link — à refaire si `Informatics_Bootloader` est modifié) :**
    ```powershell
    & "C:\Program Files\STMicroelectronics\STM32Cube\STM32CubeProgrammer\bin\STM32_Programmer_CLI.exe" -c port=SWD -w Informatics\build\Debug\Informatics_Bootloader.bin 0x08000000 -v -rst
    ```
    *(En cas de flashage ultérieur d'une appli via ST-Link/CubeIDE, ne pas activer « Full chip erase » afin de conserver les 16 premiers Ko du bootloader.)*
 
-2. **Programmation du nRF52840 (`nice!nano`) :**
-   Double-appuyer sur Reset et copier `Informatics/nrf52840/build/zephyr/zephyr.uf2` sur le lecteur USB `NICENANO`.
+2. **Premier flashage du nRF52840 (`nice!nano`) avec MCUboot (via USB UF2 — à faire une seule fois) :**
+   Double-appuyer sur Reset et copier `Informatics/nrf52840/build/merged.uf2` *(contient MCUboot @ `0x1000` + application @ `0xE000` et laisse MBR + `adafruit_boot` intacts)* sur le lecteur USB `NICENANO`.
 
-3. **Mise à jour sans fil d'un nouveau firmware STM32 :**
-   - Compiler le projet STM32 (`Informatics.bin` généré dans `Informatics/build/Debug/`).
-   - Lancer `Informatics/ota/start_ble_ota_ui.bat` et ouvrir la page dans Chrome ou Edge.
-   - Cliquer sur **Connecter au nRF52840** (`Robot_STM32_OTA`), glisser-déposer `Informatics.bin`, puis cliquer sur **Flasher la STM32**.
+3. **Mise à jour sans fil BLE de la STM32G431 ou du nRF52840 :**
+   - Compiler le projet ciblé :
+     - **STM32 :** `Informatics/build/Debug/Informatics.bin`
+     - **nRF52840 (`west build` avec sysbuild) :** `Informatics/nrf52840/build/nrf52840/zephyr/zephyr.signed.bin`
+   - Lancer `Informatics/ota/start_ble_ota_ui.bat` et ouvrir la page dans Chrome ou Edge *(faire `Ctrl+F5` après modification de l'UI)*.
+   - Cliquer sur **Connecter au nRF52840** (`Robot_STM32_OTA`), sélectionner la cible (**STM32G431** ou **nRF52840**), glisser-déposer le `.bin` correspondant, puis cliquer sur **Flasher**. *(Les deux firmwares — `Informatics.bin` côté STM32 et `zephyr.signed.bin` côté nRF52840 — doivent être à jour pour les commandes shell et le contrôle `trim` via BLE.)*
 
-> **Important pour tout futur firmware STM32 :** chaque binaire destiné à l'OTA doit conserver le décalage Flash à `0x08004000`, positionner `SCB->VTOR = 0x08004000UL`, et inclure `ota_init(&huart3)` + `ota_process()` afin de pouvoir être mis à jour à son tour.
+> **Important pour tout futur firmware :**
+> - **STM32 :** conserver le décalage Flash `0x08004000`, `SCB->VTOR = 0x08004000UL`, et `ota_init(&huart3)` + `ota_process()`.
+> - **nRF52840 :** continuer à compiler avec `sysbuild` (sans `--no-sysbuild`) et envoyer uniquement `zephyr.signed.bin` (signé MCUboot) pour l'OTA BLE.
+
+---
+
+## Contrôle moteurs : odométrie 2D, PID différentiel et calibration `trim` via BLE
+
+Le module `Informatics/app/motor.c` intègre une boucle d'asservissement et de suivi encodeurs (`TIM2` 32 bits pour `M1`, `TIM3` 16 bits pour `M2`) exploitant la liaison shell BLE ↔ `USART3` :
+
+- **Comparaison des encodeurs & auto-polarité :** chaque mise à jour (`motor_update()`, `5 ms`) convertit les deltas bruts en ticks d'avance signés `fwd_ticks` (avec verrouillage automatique du sens `s_enc_cmd_sign[]` dès `8` ticks cohérents). Les commandes `odom`, `status` et `motor diag` affichent le bilan des ticks `M1` vs `M2`, l'écart relatif et une **suggestion de `trim`**.
+- **Odométrie différentielle 2D (`odom`) :** intégration point-milieu (RK2) des déplacements de `M1` et `M2` fournissant la pose `(X, Y, Cap θ)` en `mm` et degrés, la distance cumulée et l'écart `M1 - M2`.
+- **PID différentiel (`pid`, `move`, `turn`, `cruise`) :** correction différentielle `(M1 - M2)` avec terme intégral borné (anti-windup) et dérivée filtrée (`Kp = 8.0`, `Ki = 25.0`, `Kd = 0.30`, `τ = 0,04 s`). `cruise <-1000..1000>` maintient une vitesse continue asservie au PID, tandis que `motor all <-1000..1000>` applique le `trim` en boucle ouverte pour observer la symétrie réelle des moteurs.
+- **Paramètre `trim` (`-500..+500` ‰) :** un `trim > 0` signifie que `M1` tourne plus vite que `M2` (`M1` est ralenti de `trim/2` ‰ et `M2` accéléré de `trim - trim/2` ‰ ; valeur par défaut calibrée à **`-135` ‰** dans `motor.h`). Réglable en direct depuis l'interface Web BLE (**Trim M1/M2** dans `stm32_ble_ota.html`) ou via la commande `trim <val>`.
+- **Paramètre `bias` (`-200..+200` ‰) :** corrige une légère différence de diamètre effectif / glissement entre roue droite (`M1`) et roue gauche (`M2`) lors de l'asservissement PID et dans l'odométrie. Un `bias > 0` (calibré par défaut à **`+5,1` ‰** dans `motor.h`) corrige une dérive vers la gauche en faisant parcourir `bias` ‰ de ticks en plus à `M2`.
+
+| Commande shell / BLE | Rôle |
+| :--- | :--- |
+| `motor all <-1000..1000>` / `stop` | Pilote les deux moteurs en boucle ouverte avec le `trim` actif, ou coupe les moteurs |
+| `cruise <-1000..1000>` | Avance en vitesse continue sous PID différentiel + `trim` + `bias` |
+| `move <mm> [vitesse]` / `turn <deg> [vitesse]` | Trajectoire asservie par PID différentiel |
+| `trim [<-500..500>]` | Affiche ou applique le `trim` (ajustable aussi via `-10` / `+10` / `Appliquer trim` dans l'UI BLE) |
+| `bias [<-200..200>]` | Affiche ou applique le biais roues G/D (ajustable aussi via `-1` / `+1` / `Appliquer biais` dans l'UI BLE) |
+| `odom [reset]` / `status` / `motor diag` | Affiche la pose `(X, Y, Cap)`, les ticks `M1`/`M2` et la suggestion de `trim` |
+| `pid [<kp> <ki> <kd> \| reset]` | Affiche, modifie en direct ou réinitialise les gains PID |
+| `charge [off \| ichg [iinlim]]` | Active (`1024 mA` / `1500 mA` par défaut) ou coupe (`charge off`) la charge BQ25896 |
+| `boost` | Réactive la sortie Boost 5V (OTG) après débranchement de l'USB-C |
+
+> [!NOTE]
+> **Branchement USB-C à chaud sur batterie :** le PCB intègre une diode idéale anti-retour (`Q1` `MMDT2907A` + `Q2` `DMP1045U-7`) isolant le Boost 5V de `J3` ainsi qu'un MOSFET `Q3` (`DMN313DLT-7`) qui tire automatiquement la broche `OTG` du BQ25896 à `0 V` dès qu'une tension `VBUS` USB-C est présente, tandis que le `+3.3V` (`PS1`) est alimenté depuis `SYS`. Il reste recommandé de lancer `charge` juste après le branchement USB-C et `boost` après débranchement.
 
 
 

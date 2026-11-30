@@ -33,9 +33,10 @@
 
 /* Parametres protocole UART3 */
 #define OTA_UART_BAUDRATE         115200U
+#define OTA_FAST_UART_BAUDRATE    1000000U            /* Vitesse rapide negociee apres SYNC */
 #define OTA_SOF0                  0xAAU
 #define OTA_SOF1                  0x55U
-#define OTA_DATA_CHUNK_MAX        256U                /* Multiple de 8 octets */
+#define OTA_DATA_CHUNK_MAX        512U                /* Multiple de 8 octets */
 #define OTA_MAX_PAYLOAD           (4U + OTA_DATA_CHUNK_MAX)
 
 /* Commande texte alternative (facultative) pour entrer en bootloader depuis UART3 */
@@ -43,11 +44,12 @@
 
 /* Codes commande (nRF52840 -> STM32) */
 typedef enum {
-    OTA_CMD_SYNC  = 0x01,  /* Demande d'entree / verification mode bootloader (len = 0)        */
-    OTA_CMD_BEGIN = 0x02,  /* Demarre OTA : uint32_t size + uint32_t crc32 (len = 8)           */
-    OTA_CMD_DATA  = 0x03,  /* Ecrit bloc  : uint32_t offset + uint8_t data[1..256]             */
-    OTA_CMD_END   = 0x04,  /* Verifie CRC32 global + table vecteurs puis lance l'app (len = 0) */
-    OTA_CMD_ABORT = 0x05   /* Annule la session OTA en cours (len = 0)                         */
+    OTA_CMD_SYNC     = 0x01, /* Demande d'entree / verification mode bootloader (len = 0)        */
+    OTA_CMD_BEGIN    = 0x02, /* Demarre OTA : uint32_t size + uint32_t crc32 (len = 8)           */
+    OTA_CMD_DATA     = 0x03, /* Ecrit bloc  : uint32_t offset + uint8_t data[1..512]             */
+    OTA_CMD_END      = 0x04, /* Verifie CRC32 global + table vecteurs puis lance l'app (len = 0) */
+    OTA_CMD_ABORT    = 0x05, /* Annule la session OTA en cours (len = 0)                         */
+    OTA_CMD_SET_BAUD = 0x06  /* Change le debit UART bootloader : uint32_t baud_le (len = 4)     */
 } ota_cmd_t;
 
 /* Reponses STM32 -> nRF52840 : trame fixe 4 octets [0xAA, 0x55, RSP, ERR] */

@@ -105,25 +105,49 @@ nrf_ota_status_t nrf_stm32_ota_flash(const nrf_ota_io_t *io,
         return NRF_OTA_ERR_PARAM;
     }
 
+    if (io->uart_set_baud != NULL) {
+        (void)io->uart_set_baud(OTA_UART_BAUDRATE, io->ctx);
+    }
+
     /* 1. Bascule l'application en mode bootloader ou synchronise un bootloader deja actif */
     if (!sync_bootloader(io)) {
         return NRF_OTA_ERR_SYNC;
     }
 
+    /* 1b. Passage optionnel au debit rapide (retro-compatible avec bootloader 115200 seul) */
+    bool fast_baud = false;
+    uint8_t rsp = 0U, err = 0U;
+    if (io->uart_set_baud != NULL && OTA_FAST_UART_BAUDRATE > OTA_UART_BAUDRATE) {
+        uint8_t baud_pl[4];
+        ota_put_u32_le(baud_pl, OTA_FAST_UART_BAUDRATE);
+        if (send_frame(io, OTA_CMD_SET_BAUD, baud_pl, sizeof(baud_pl)) &&
+            wait_rsp(io, NRF_OTA_RSP_TIMEOUT_MS, &rsp, &err) &&
+            rsp == OTA_RSP_ACK) {
+            io->delay_ms(5U, io->ctx);
+            if (io->uart_set_baud(OTA_FAST_UART_BAUDRATE, io->ctx)) {
+                if (io->uart_flush_rx != NULL) {
+                    io->uart_flush_rx(io->ctx);
+                }
+                fast_baud = true;
+            }
+        }
+    }
+
     /* 2. Envoi taille + CRC32 total -> le bootloader efface les pages Flash necessaires */
+    nrf_ota_status_t status = NRF_OTA_OK;
     uint8_t  begin_pl[8];
     uint32_t total_crc = ota_crc32(fw_bin, fw_size);
     ota_put_u32_le(&begin_pl[0], fw_size);
     ota_put_u32_le(&begin_pl[4], total_crc);
 
-    uint8_t rsp = 0U, err = 0U;
     if (!send_frame(io, OTA_CMD_BEGIN, begin_pl, sizeof(begin_pl)) ||
         !wait_rsp(io, NRF_OTA_ERASE_TIMEOUT_MS, &rsp, &err) ||
         rsp != OTA_RSP_ACK) {
-        return NRF_OTA_ERR_BEGIN;
+        status = NRF_OTA_ERR_BEGIN;
+        goto cleanup;
     }
 
-    /* 3. Envoi des blocs de 256 octets max avec retry automatique */
+    /* 3. Envoi des blocs OTA_DATA_CHUNK_MAX octets avec retry automatique */
     uint32_t offset = 0U;
     uint8_t  data_pl[4U + OTA_DATA_CHUNK_MAX];
 
@@ -142,12 +166,13 @@ nrf_ota_status_t nrf_stm32_ota_flash(const nrf_ota_io_t *io,
                 chunk_ok = true;
                 break;
             }
-            io->delay_ms(20U, io->ctx);
+            io->delay_ms(10U, io->ctx);
         }
 
         if (!chunk_ok) {
             (void)send_frame(io, OTA_CMD_ABORT, NULL, 0U);
-            return NRF_OTA_ERR_DATA;
+            status = NRF_OTA_ERR_DATA;
+            goto cleanup;
         }
 
         offset += chunk_len;
@@ -160,8 +185,17 @@ nrf_ota_status_t nrf_stm32_ota_flash(const nrf_ota_io_t *io,
     if (!send_frame(io, OTA_CMD_END, NULL, 0U) ||
         !wait_rsp(io, NRF_OTA_END_TIMEOUT_MS, &rsp, &err) ||
         rsp != OTA_RSP_ACK) {
-        return NRF_OTA_ERR_END;
+        status = NRF_OTA_ERR_END;
+        goto cleanup;
     }
 
-    return NRF_OTA_OK;
+cleanup:
+    if (fast_baud && io->uart_set_baud != NULL) {
+        io->delay_ms(5U, io->ctx);
+        (void)io->uart_set_baud(OTA_UART_BAUDRATE, io->ctx);
+        if (io->uart_flush_rx != NULL) {
+            io->uart_flush_rx(io->ctx);
+        }
+    }
+    return status;
 }

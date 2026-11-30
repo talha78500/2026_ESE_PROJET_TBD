@@ -19,7 +19,7 @@
 
 /* Diametre des roues en mm (circonference = pi * 43 mm ~= 135.09 mm) */
 #ifndef MOTOR_WHEEL_DIAMETER_MM
-#define MOTOR_WHEEL_DIAMETER_MM   42.0f
+#define MOTOR_WHEEL_DIAMETER_MM   43.043f
 #endif
 
 /* Sens relatif du moteur 2 par rapport au moteur 1 pour avancer droit (-1 car montes face a face) */
@@ -54,6 +54,27 @@
 #define MOTOR_CMD_TIMEOUT_MS      0
 #endif
 
+/* Limite du parametre trim en pour-mille (-MOTOR_TRIM_MAX .. +MOTOR_TRIM_MAX).
+ * trim > 0 compense un Moteur 1 plus rapide en accelerant M2 / freinant M1. */
+#ifndef MOTOR_TRIM_MAX
+#define MOTOR_TRIM_MAX            500
+#endif
+
+#ifndef MOTOR_TRIM_DEFAULT
+#define MOTOR_TRIM_DEFAULT        (-135)
+#endif
+
+/* Biais de circonference/glissement entre roue droite (M1) et roue gauche (M2) en pour-mille (-200..+200).
+ * bias > 0 signifie que M1 (droite) avance un peu plus par tick que M2 (gauche) -> corrige une derive vers la gauche.
+ * Calibre d'apres 55 mm de derive a gauche sur 1500 mm (entraxe 104 mm) : 2*55*104 / 1500^2 * 1000 ~= 5.1 ‰. */
+#ifndef MOTOR_WHEEL_BIAS_MAX
+#define MOTOR_WHEEL_BIAS_MAX      200.0f
+#endif
+
+#ifndef MOTOR_WHEEL_BIAS_DEFAULT
+#define MOTOR_WHEEL_BIAS_DEFAULT  5.5f
+#endif
+
 typedef enum {
     MOTOR_1 = 0,
     MOTOR_2,
@@ -70,10 +91,27 @@ typedef enum {
 typedef struct {
     motor_state_t state;
     int16_t       cmd_permille;     // Derniere commande (-1000 .. +1000)
-    int32_t       position_ticks;   // Position cumulee
+    int32_t       position_ticks;   // Position cumulee brute encodeur
+    int32_t       fwd_ticks;        // Ticks cumules signes vers l'avant du robot
     int32_t       speed_tps;        // Vitesse en ticks/s (signee)
     int32_t       speed_rpm;        // Vitesse en tr/min (signee)
 } motor_info_t;
+
+typedef struct {
+    float   x_mm;                   // Position X dans le repere de depart (avant = +X)
+    float   y_mm;                   // Position Y dans le repere de depart (gauche = +Y)
+    float   theta_rad;              // Cap en radians [-pi, +pi]
+    float   theta_deg;              // Cap en degres [-180, +180]
+    float   total_dist_mm;          // Distance curviligne cumulee (mm)
+    int32_t wheel_ticks[MOTOR_COUNT]; // Ticks avant par roue depuis reset odom
+    int32_t tick_diff;              // M1_fwd - M2_fwd (>0 => M1 a tourne plus que M2)
+} motor_odom_t;
+
+typedef struct {
+    float kp;                       // Gain P differentiel (permille / tick)
+    float ki;                       // Gain I differentiel (permille / (tick*s))
+    float kd;                       // Gain D differentiel (permille / (tick/s))
+} motor_pid_cfg_t;
 
 /**
  * @brief Initialise les 2 moteurs et sort le driver de veille
@@ -88,6 +126,18 @@ bool motor_init(TIM_HandleTypeDef *htim_pwm,
 
 /** @brief Commande en pour-mille (-1000 .. +1000). Retourne false si non initialise. */
 bool motor_set_speed(motor_id_t id, int16_t permille);
+
+/**
+ * @brief Commande les 2 moteurs en ligne droite (boucle ouverte) avec application
+ *        de MOTOR_CHASSIS_M2_SIGN et du parametre trim courant.
+ */
+bool motor_drive(int16_t forward_permille);
+
+/**
+ * @brief Commande continue en ligne droite asservie par PID encodeurs + trim
+ *        jusqu'a appel de motor_stop / motor_stop_all.
+ */
+bool motor_cruise(int16_t forward_permille);
 
 /** @brief Arret en roue libre */
 void motor_stop(motor_id_t id);
@@ -115,6 +165,33 @@ void motor_print_diagnostics(void);
 
 /** @brief Retourne les informations courantes d'un moteur (NULL si id invalide) */
 const motor_info_t* motor_get_info(motor_id_t id);
+
+/** @brief Regle le parametre trim (-MOTOR_TRIM_MAX .. +MOTOR_TRIM_MAX pour-mille) */
+bool motor_set_trim(int16_t trim_permille);
+
+/** @brief Retourne la valeur courante du trim (pour-mille) */
+int16_t motor_get_trim(void);
+
+/** @brief Regle le biais de circonference droite/gauche (-MOTOR_WHEEL_BIAS_MAX .. +MOTOR_WHEEL_BIAS_MAX pour-mille) */
+bool motor_set_wheel_bias(float bias_permille);
+
+/** @brief Retourne le biais de roue courant (pour-mille, >0 si M1 droite > M2 gauche) */
+float motor_get_wheel_bias(void);
+
+/** @brief Regle les gains PID differentiels (synchronisation gauche/droite) */
+void motor_set_pid(float kp, float ki, float kd);
+
+/** @brief Retourne les gains PID courants */
+motor_pid_cfg_t motor_get_pid(void);
+
+/** @brief Retourne la pose odometrique courante et les ticks compares M1/M2 */
+const motor_odom_t* motor_get_odom(void);
+
+/** @brief Remet a zero l'odometrie (x, y, cap et compteurs de comparaison M1/M2) */
+void motor_reset_odom(void);
+
+/** @brief Affiche l'odometrie, la comparaison encodeurs M1/M2 et la suggestion de trim */
+void motor_print_odom(void);
 
 /** @brief Convertit une distance en mm en ticks encodeur (roue de MOTOR_WHEEL_DIAMETER_MM) */
 int32_t motor_mm_to_ticks(float mm);
