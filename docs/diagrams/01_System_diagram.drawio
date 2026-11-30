@@ -1,0 +1,160 @@
+<mxfile host="app.diagrams.net" agent="Claude Code">
+  <diagram id="system-diagram" name="01 System diagram">
+    <mxGraphModel dx="1635" dy="837" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1560" pageHeight="1000" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="cadre" parent="1" style="rounded=1;arcSize=2;whiteSpace=wrap;html=1;fillColor=#F7F7F7;strokeColor=#555555;verticalAlign=bottom;align=left;spacingLeft=12;spacingBottom=6;spacingTop=6;fontSize=13;" value="" vertex="1">
+          <mxGeometry height="960" width="1510" x="20" y="20" as="geometry" />
+        </mxCell>
+        <mxCell id="titre" parent="1" style="text;html=1;whiteSpace=wrap;align=center;fontSize=24;" value="System Diagram — Robot trieur de canettes" vertex="1">
+          <mxGeometry height="40" width="1510" x="20" y="35" as="geometry" />
+        </mxCell>
+        <mxCell id="carte" parent="1" style="rounded=1;arcSize=2;whiteSpace=wrap;html=1;fillColor=#DDE1E7;strokeColor=#555555;verticalAlign=bottom;align=left;spacingLeft=12;spacingBottom=6;spacingTop=6;fontSize=13;" value="&lt;b&gt;Robot Main Board&lt;/b&gt; (PCB Garbage_collector)" vertex="1">
+          <mxGeometry height="610" width="640" x="340" y="110" as="geometry" />
+        </mxCell>
+        <mxCell id="meca" parent="1" style="rounded=1;arcSize=2;whiteSpace=wrap;html=1;fillColor=#EEF0F3;strokeColor=#555555;verticalAlign=top;align=left;spacingLeft=12;spacingBottom=6;spacingTop=6;fontSize=13;" value="&lt;b&gt;Mécanique du robot&lt;/b&gt;" vertex="1">
+          <mxGeometry height="300" width="230" x="1030" y="300" as="geometry" />
+        </mxCell>
+        <mxCell id="table" parent="1" style="rounded=1;arcSize=2;whiteSpace=wrap;html=1;fillColor=#EEF0F3;strokeColor=#555555;verticalAlign=top;align=left;spacingLeft=12;spacingBottom=6;spacingTop=6;fontSize=13;" value="&lt;b&gt;Table de jeu&lt;/b&gt;" vertex="1">
+          <mxGeometry height="300" width="200" x="1300" y="300" as="geometry" />
+        </mxCell>
+        <mxCell id="apds" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fontSize=12;fillColor=#F8CECC;strokeColor=#000000;strokeWidth=2;" value="&lt;b&gt;APDS-9960&lt;/b&gt;&lt;br&gt;(couleur)" vertex="1">
+          <mxGeometry height="70" width="120" x="370" y="140" as="geometry" />
+        </mxCell>
+        <mxCell id="tof1" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fontSize=12;fillColor=#F8CECC;strokeColor=#333333;strokeWidth=1.5;dashed=1;" value="&lt;b&gt;ToF 1&lt;/b&gt;&lt;br&gt;VL53L0CX&lt;br&gt;(anti-chute)" vertex="1">
+          <mxGeometry height="70" width="120" x="520" y="140" as="geometry" />
+        </mxCell>
+        <mxCell id="tof2" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fontSize=12;fillColor=#F8CECC;strokeColor=#333333;strokeWidth=1.5;dashed=1;" value="&lt;b&gt;ToF 2&lt;/b&gt;&lt;br&gt;VL53L0CX&lt;br&gt;(anti-chute)" vertex="1">
+          <mxGeometry height="70" width="120" x="670" y="140" as="geometry" />
+        </mxCell>
+        <mxCell id="nrf" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fontSize=12;fillColor=#FFFFFF;strokeColor=#FF0000;strokeWidth=2;dashed=1;dashPattern=1 3;" value="&lt;b&gt;NRF52840&lt;/b&gt;&lt;br&gt;Connecteur supplémentaire pour connection sans fil" vertex="1">
+          <mxGeometry height="70" width="120" x="830" y="140" as="geometry" />
+        </mxCell>
+        <mxCell id="mcu" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fontSize=12;fillColor=#D5F5D5;strokeColor=#333333;strokeWidth=1.5;dashed=1;fontSize=14;" value="&lt;b&gt;STM32G431RBT6&lt;/b&gt;&lt;br&gt;(Firmware principal)" vertex="1">
+          <mxGeometry height="200" width="200" x="570" y="350" as="geometry" />
+        </mxCell>
+        <mxCell id="e_apds" edge="1" parent="1" source="apds" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;strokeColor=#333333;exitX=0.5;exitY=1;entryX=0.1;entryY=0;exitDx=0;exitDy=0;entryDx=0;entryDy=0;startArrow=block;startFill=1;strokeWidth=2;" target="mcu" value="I2C1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_tof1" edge="1" parent="1" source="tof1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;strokeColor=#333333;exitX=0.5;exitY=1;entryX=0.3;entryY=0;exitDx=0;exitDy=0;entryDx=0;entryDy=0;startArrow=block;startFill=1;dashed=1;" target="mcu" value="I2C1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_tof2" edge="1" parent="1" source="tof2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;strokeColor=#333333;exitX=0.5;exitY=1;entryX=0.6;entryY=0;exitDx=0;exitDy=0;entryDx=0;entryDy=0;startArrow=block;startFill=1;dashed=1;" target="mcu" value="I2C1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_nrf" edge="1" parent="1" source="nrf" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;strokeColor=#333333;exitX=0.5;exitY=1;entryX=0.9;entryY=0;exitDx=0;exitDy=0;entryDx=0;entryDy=0;startArrow=block;startFill=1;strokeColor=#FF0000;fontColor=#FF0000;dashed=1;dashPattern=1 3;" target="mcu" value="UART3 ?">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="lidar" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fontSize=12;fillColor=#F8CECC;strokeColor=#000000;strokeWidth=2;" value="&lt;b&gt;LIDAR&lt;/b&gt;&lt;br&gt;YDLIDAR X2&lt;br&gt;(360°)" vertex="1">
+          <mxGeometry height="110" width="130" x="140" y="350" as="geometry" />
+        </mxCell>
+        <mxCell id="e_lidar" edge="1" parent="1" source="lidar" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;strokeColor=#333333;exitX=1;exitY=0.3636;entryX=0;entryY=0.2;exitDx=0;exitDy=0;entryDx=0;entryDy=0;strokeWidth=2;" target="mcu" value="UART">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_lidar_pwm" edge="1" parent="1" source="mcu" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;strokeColor=#333333;exitX=0;exitY=0.45;entryX=1;entryY=0.8182;exitDx=0;exitDy=0;entryDx=0;entryDy=0;strokeWidth=2;" target="lidar" value="PWM">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="enc" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fontSize=12;fillColor=#F8CECC;strokeColor=#333333;strokeWidth=1.5;dashed=1;" value="&lt;b&gt;Encodeurs&lt;/b&gt;&lt;br&gt;M1 / M2" vertex="1">
+          <mxGeometry height="60" width="130" x="140" y="480" as="geometry" />
+        </mxCell>
+        <mxCell id="e_enc" edge="1" parent="1" source="enc" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;strokeColor=#333333;exitX=1;exitY=0.5;entryX=0;entryY=0.8;exitDx=0;exitDy=0;entryDx=0;entryDy=0;dashed=1;" target="mcu" value="TIM (encodeur)">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="pc" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fontSize=12;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=2;" value="&lt;b&gt;PC&lt;/b&gt;&lt;br&gt;(Tera Term)" vertex="1">
+          <mxGeometry height="60" width="130" x="140" y="600" as="geometry" />
+        </mxCell>
+        <mxCell id="e_pc" edge="1" parent="1" source="mcu" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;strokeColor=#333333;exitX=0.1;exitY=1;entryX=1;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;strokeWidth=2;" target="pc" value="UART (debug)">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="chg" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fontSize=12;fillColor=#F8CECC;strokeColor=#333333;strokeWidth=1.5;dashed=1;" value="&lt;b&gt;BQ25896&lt;/b&gt;&lt;br&gt;(chargeur)" vertex="1">
+          <mxGeometry height="60" width="130" x="600" y="620" as="geometry" />
+        </mxCell>
+        <mxCell id="fg" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fontSize=12;fillColor=#F8CECC;strokeColor=#333333;strokeWidth=1.5;dashed=1;" value="&lt;b&gt;BQ27220&lt;/b&gt;&lt;br&gt;(fuel gauge)" vertex="1">
+          <mxGeometry height="60" width="130" x="760" y="620" as="geometry" />
+        </mxCell>
+        <mxCell id="e_chg" edge="1" parent="1" source="chg" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;strokeColor=#333333;exitX=0.25;exitY=0;entryX=0.3;entryY=1;exitDx=0;exitDy=0;entryDx=0;entryDy=0;startArrow=block;startFill=1;dashed=1;" target="mcu" value="I2C3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_fg" edge="1" parent="1" source="fg" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;strokeColor=#333333;exitX=0.2;exitY=0;entryX=0.9;entryY=1;exitDx=0;exitDy=0;entryDx=0;entryDy=0;startArrow=block;startFill=1;dashed=1;" target="mcu" value="I2C3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="drv" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fontSize=12;fillColor=#DAE8FC;strokeColor=#333333;strokeWidth=1.5;dashed=1;" value="&lt;b&gt;DRV8833&lt;/b&gt;&lt;br&gt;(driver moteurs)" vertex="1">
+          <mxGeometry height="60" width="130" x="820" y="350" as="geometry" />
+        </mxCell>
+        <mxCell id="buf" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fontSize=12;fillColor=#DAE8FC;strokeColor=#333333;strokeWidth=1.5;dashed=1;" value="&lt;b&gt;74AHCT1G125&lt;/b&gt;&lt;br&gt;(3,3 V → 5 V)" vertex="1">
+          <mxGeometry height="60" width="130" x="820" y="490" as="geometry" />
+        </mxCell>
+        <mxCell id="e_drv" edge="1" parent="1" source="mcu" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;strokeColor=#333333;exitX=1;exitY=0.15;entryX=0;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;dashed=1;" target="drv" value="PWM">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_buf" edge="1" parent="1" source="mcu" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;strokeColor=#333333;exitX=1;exitY=0.85;entryX=0;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;dashed=1;" target="buf" value="PWM + DMA">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="mot" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fontSize=12;fillColor=#FFFFFF;strokeColor=#333333;strokeWidth=1.5;dashed=1;" value="&lt;b&gt;Moteurs M1 / M2&lt;/b&gt;&lt;br&gt;+ roues" vertex="1">
+          <mxGeometry height="60" width="160" x="1065" y="350" as="geometry" />
+        </mxCell>
+        <mxCell id="servo" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fontSize=12;fillColor=#FFFFFF;strokeColor=#333333;strokeWidth=1.5;dashed=1;" value="&lt;b&gt;Servos ×2&lt;/b&gt;&lt;br&gt;(pince)" vertex="1">
+          <mxGeometry height="60" width="160" x="1065" y="420" as="geometry" />
+        </mxCell>
+        <mxCell id="neo" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fontSize=12;fillColor=#FFFFFF;strokeColor=#333333;strokeWidth=1.5;dashed=1;" value="&lt;b&gt;Neopixel&lt;/b&gt;&lt;br&gt;(LED d&#39;état)" vertex="1">
+          <mxGeometry height="60" width="160" x="1065" y="490" as="geometry" />
+        </mxCell>
+        <mxCell id="e_mot" edge="1" parent="1" source="drv" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;strokeColor=#333333;exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;dashed=1;" target="mot" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_servo" edge="1" parent="1" source="mcu" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;strokeColor=#333333;exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;dashed=1;" target="servo" value="PWM">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_neo" edge="1" parent="1" source="buf" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;strokeColor=#333333;exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;dashed=1;" target="neo" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="dep" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fontSize=12;fillColor=#FFFFFF;strokeColor=#333333;strokeWidth=1.5;dashed=1;" value="Déplacement&lt;br&gt;sur la table" vertex="1">
+          <mxGeometry height="50" width="160" x="1320" y="340" as="geometry" />
+        </mxCell>
+        <mxCell id="rouge" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fontSize=12;fillColor=#F8CECC;strokeColor=#333333;strokeWidth=1.5;dashed=1;" value="&lt;b&gt;ZONE ROUGE&lt;/b&gt;" vertex="1">
+          <mxGeometry height="50" width="160" x="1320" y="430" as="geometry" />
+        </mxCell>
+        <mxCell id="verte" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fontSize=12;fillColor=#D5F5D5;strokeColor=#333333;strokeWidth=1.5;dashed=1;" value="&lt;b&gt;ZONE VERTE&lt;/b&gt;" vertex="1">
+          <mxGeometry height="50" width="160" x="1320" y="510" as="geometry" />
+        </mxCell>
+        <mxCell id="e_dep" edge="1" parent="1" source="mot" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;strokeColor=#333333;exitX=1;exitY=0.3;entryX=0;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;dashed=1;" target="dep" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_rouge" edge="1" parent="1" source="servo" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;strokeColor=#333333;exitX=1;exitY=0.5;entryX=0;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;dashed=1;" target="rouge" value="si rouge">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_verte" edge="1" parent="1" source="servo" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;strokeColor=#333333;exitX=1;exitY=0.8;entryX=0;entryY=0.5;exitDx=0;exitDy=0;entryDx=0;entryDy=0;dashed=1;" target="verte" value="si vert">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="batt" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fontSize=12;fillColor=#FFF9C4;strokeColor=#FF0000;strokeWidth=2;dashed=1;dashPattern=1 3;" value="&lt;b&gt;Batterie&lt;/b&gt;&lt;br&gt;type ? (TODO)" vertex="1">
+          <mxGeometry height="60" width="130" x="574" y="780" as="geometry" />
+        </mxCell>
+        <mxCell id="usb" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fontSize=12;fillColor=#FFF9C4;strokeColor=#333333;strokeWidth=1.5;dashed=1;" value="&lt;b&gt;USB-C&lt;/b&gt;&lt;br&gt;(charge)" vertex="1">
+          <mxGeometry height="60" width="130" x="760" y="780" as="geometry" />
+        </mxCell>
+        <mxCell id="e_batt" edge="1" parent="1" source="batt" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;strokeColor=#333333;exitX=0.5;exitY=0;entryX=0.3;entryY=1;exitDx=0;exitDy=0;entryDx=0;entryDy=0;startArrow=block;startFill=1;dashed=1;" target="chg" value="BAT">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_usb" edge="1" parent="1" source="usb" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;fontSize=11;fontStyle=1;labelBackgroundColor=#FFFFFF;strokeColor=#333333;exitX=0.5;exitY=0;entryX=0.8;entryY=1;exitDx=0;exitDy=0;entryDx=0;entryDy=0;dashed=1;" target="chg" value="VBUS">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="leg_t" parent="1" style="text;html=1;whiteSpace=wrap;fontSize=14;" value="&lt;b&gt;Légende&lt;/b&gt;" vertex="1">
+          <mxGeometry height="25" width="120" x="50" y="870" as="geometry" />
+        </mxCell>
+        <mxCell id="l1" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fontSize=12;fillColor=#FFFFFF;strokeColor=#000000;strokeWidth=2;fontSize=11;" value="&lt;b&gt;EXISTANT&lt;/b&gt;&lt;br&gt;code qui tourne (L476)" vertex="1">
+          <mxGeometry height="45" width="150" x="50" y="900" as="geometry" />
+        </mxCell>
+        <mxCell id="l2" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fontSize=12;fillColor=#FFFFFF;strokeColor=#333333;strokeWidth=1.5;dashed=1;fontSize=11;" value="&lt;b&gt;PRÉVU&lt;/b&gt;&lt;br&gt;sur le PCB, pas de code" vertex="1">
+          <mxGeometry height="45" width="150" x="215" y="900" as="geometry" />
+        </mxCell>
+        <mxCell id="l3" parent="1" style="rounded=1;arcSize=6;whiteSpace=wrap;html=1;fontSize=12;fillColor=#FFFFFF;strokeColor=#FF0000;strokeWidth=2;dashed=1;dashPattern=1 3;fontSize=11;" value="&lt;b&gt;À DÉCIDER&lt;/b&gt;&lt;br&gt;TODO" vertex="1">
+          <mxGeometry height="45" width="150" x="380" y="900" as="geometry" />
+        </mxCell>
+        <mxCell id="l_note" parent="1" style="text;html=1;whiteSpace=wrap;fontSize=11;verticalAlign=top;" value="Brochage détaillé (d&#39;après Informatics.ioc) : I2C1 = PB7/PB8 · I2C3 = PC9/PC8 · LIDAR UART1 RX = PC5, PWM = TIM8 (PC6) · Encodeurs TIM2 / TIM3 · DRV8833 PWM TIM1 CH1–4 + nSLEEP PC13 · Servos TIM4 (PA11/PA12) · Neopixel TIM15 + DMA (PB14) · Debug UART2 VCP 115200.&lt;br&gt;&lt;font color=&#39;#FF0000&#39;&gt;TODO : rôle du NRF52840 · type de batterie · ToF final (VL53L0CX sur le PCB, VL53L1CX dans la BOM) · fréquence LiDAR · adresses I2C à vérifier.&lt;/font&gt;" vertex="1">
+          <mxGeometry height="90" width="950" x="560" y="880" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
