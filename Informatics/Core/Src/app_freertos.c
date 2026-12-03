@@ -27,6 +27,7 @@
 /* USER CODE BEGIN Includes */
 #include "power.h"
 #include "motor.h"
+#include "lidar_app.h"
 #include "ota.h"
 /* USER CODE END Includes */
 
@@ -92,6 +93,7 @@ static void RobotTask(void *arg){
         shell_process();
         ota_process();
         motor_update();
+        lidar_app_process();
         power_button_process();
         power_process();
         vTaskDelay(pdMS_TO_TICKS(5));

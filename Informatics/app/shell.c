@@ -1,6 +1,8 @@
 #include "shell.h"
 #include "uart_console.h"
 #include "motor.h"
+#include "servo.h"
+#include "lidar_app.h"
 #include "power.h"
 #include "battery.h"
 #include "ota.h"
@@ -199,14 +201,27 @@ static int cmd_charge(int argc, char **argv){
 }
 
 static int cmd_boost(int argc, char **argv){
-    (void)argc; (void)argv;
+    static const char * const s_lim_str[] = {
+        "0.5A", "0.75A", "1.2A", "1.4A", "1.65A", "1.875A", "2.15A"
+    };
+    long lim = 6;
 
-    if (!power_enable_5v_boost()) {
+    if (argc == 2) {
+        if (!parse_long(argv[1], &lim) || lim < 0 || lim > 6) {
+            printf("Usage : boost [lim 0..6] (0=0.5A, 2=1.2A, 6=2.15A)\r\n");
+            return -1;
+        }
+    } else if (argc > 2) {
+        printf("Usage : boost [lim 0..6]\r\n");
+        return -1;
+    }
+
+    if (!power_enable_5v_boost_lim((uint8_t)lim)) {
         printf("[POWER] Erreur : impossible d'activer le Boost 5V\r\n");
         return -1;
     }
 
-    printf("[POWER] Mode Boost 5V active\r\n");
+    printf("[POWER] Mode Boost 5V active (Ilim=%s)\r\n", s_lim_str[lim]);
     power_print_diagnostics();
     return 0;
 }
@@ -401,6 +416,184 @@ static int cmd_pid(int argc, char **argv){
     return -1;
 }
 
+static bool parse_servo_id(const char *s, servo_id_t *id){
+    long v;
+    if (!parse_long(s, &v) || v < 1 || v > (long)SERVO_COUNT) return false;
+    *id = (servo_id_t)(v - 1);
+    return true;
+}
+
+static int cmd_servo(int argc, char **argv){
+    servo_id_t id;
+    long v1, v2;
+
+    if (argc == 1 || (argc == 2 && strcmp(argv[1], "status") == 0)) {
+        servo_print_diagnostics();
+        return 0;
+    }
+
+    if (strcmp(argv[1], "open") == 0 || strcmp(argv[1], "close") == 0 || strcmp(argv[1], "off") == 0) {
+        bool is_open = (strcmp(argv[1], "open") == 0);
+        bool is_off  = (strcmp(argv[1], "off") == 0);
+
+        if (argc == 2) {
+            if (is_off) servo_release_all();
+            else if (!(is_open ? servo_gripper_open() : servo_gripper_close())) {
+                printf("Erreur : servos non initialises\r\n");
+                return -1;
+            }
+        } else if (argc == 3 && strcmp(argv[2], "all") == 0) {
+            for (int i = 0; i < SERVO_COUNT; i++) {
+                if (is_off) servo_release((servo_id_t)i);
+                else if (!(is_open ? servo_open((servo_id_t)i) : servo_close((servo_id_t)i))) {
+                    printf("Erreur : servo %d non initialise\r\n", i + 1);
+                    return -1;
+                }
+            }
+        } else if (argc == 3 && parse_servo_id(argv[2], &id)) {
+            if (is_off) servo_release(id);
+            else if (!(is_open ? servo_open(id) : servo_close(id))) {
+                printf("Erreur : servo %d non initialise\r\n", (int)id + 1);
+                return -1;
+            }
+        } else {
+            printf("Usage : servo %s [1|2|all]\r\n", argv[1]);
+            return -1;
+        }
+        servo_print_diagnostics();
+        return 0;
+    }
+
+    if (strcmp(argv[1], "grip") == 0 && argc == 3) {
+        uint8_t mask = 0U;
+        if (strcmp(argv[2], "1") == 0) mask = 0x01U;
+        else if (strcmp(argv[2], "2") == 0) mask = 0x02U;
+        else if (strcmp(argv[2], "all") == 0 || strcmp(argv[2], "1+2") == 0) mask = 0x03U;
+        if (mask == 0U || !servo_set_gripper_mask(mask)) {
+            printf("Usage : servo grip <1|2|all>\r\n");
+            return -1;
+        }
+        servo_print_diagnostics();
+        return 0;
+    }
+
+    if (strcmp(argv[1], "cfg") == 0 && argc == 5 &&
+        parse_servo_id(argv[2], &id) && parse_long(argv[3], &v1) && parse_long(argv[4], &v2)) {
+        if (v1 < 0 || v2 < 0 ||
+            v1 > (long)SERVO_ANGLE_MAX_DEG || v2 > (long)SERVO_ANGLE_MAX_DEG ||
+            !servo_set_positions(id, (uint16_t)v1, (uint16_t)v2)) {
+            printf("Usage : servo cfg <1|2> <open_0..%u> <close_0..%u>\r\n",
+                   (unsigned)SERVO_ANGLE_MAX_DEG, (unsigned)SERVO_ANGLE_MAX_DEG);
+            return -1;
+        }
+        servo_print_diagnostics();
+        return 0;
+    }
+
+    if (strcmp(argv[1], "lim") == 0 && argc == 5 &&
+        parse_servo_id(argv[2], &id) && parse_long(argv[3], &v1) && parse_long(argv[4], &v2)) {
+        if (v1 < 300 || v1 > 2700 || v2 < 300 || v2 > 2700 ||
+            !servo_set_bounds_us(id, (uint16_t)v1, (uint16_t)v2)) {
+            printf("Usage : servo lim <1|2> <min_us 300..> <max_us ..2700>\r\n");
+            return -1;
+        }
+        servo_print_diagnostics();
+        return 0;
+    }
+
+    if (strcmp(argv[1], "us") == 0 && argc == 4 &&
+        parse_servo_id(argv[2], &id) && parse_long(argv[3], &v1)) {
+        if (v1 < 0 || v1 > 2700 || !servo_set_pulse_us(id, (uint16_t)v1)) {
+            printf("Usage : servo us <1|2> <0 | min..max us>\r\n");
+            return -1;
+        }
+        servo_print_diagnostics();
+        return 0;
+    }
+
+    if (argc == 3 && parse_servo_id(argv[1], &id) && parse_long(argv[2], &v1)) {
+        if (v1 < 0 || v1 > (long)SERVO_ANGLE_MAX_DEG || !servo_set_angle(id, (uint16_t)v1)) {
+            printf("Usage : servo <1|2> <0..%u>\r\n", (unsigned)SERVO_ANGLE_MAX_DEG);
+            return -1;
+        }
+        servo_print_diagnostics();
+        return 0;
+    }
+
+    printf("Usage : servo [open|close|off [1|2|all] | <1|2> <deg> | cfg <1|2> <o> <f> | grip <1|2|all> | us <1|2> <us>]\r\n");
+    return -1;
+}
+
+static int cmd_lidar(int argc, char **argv){
+    if (argc == 1 || (argc == 2 && strcmp(argv[1], "status") == 0)) {
+        lidar_app_print_diagnostics();
+        return 0;
+    }
+
+    if (argc == 2 && strcmp(argv[1], "start") == 0) {
+        if (!lidar_app_start()) {
+            printf("Erreur : initialisation LiDAR impossible\r\n");
+            return -1;
+        }
+        const power_info_t *pwr = power_get_info();
+        if (pwr != NULL && !pwr->is_5v_active) {
+            printf("[LIDAR] Attention : Boost +5V inactif (tapez 'boost' si sur batterie)\r\n");
+        }
+        printf("[LIDAR] Demarre (cible 5 Hz, stream BLE actif)\r\n");
+        lidar_app_print_diagnostics();
+        return 0;
+    }
+
+    if (argc == 2 && strcmp(argv[1], "stop") == 0) {
+        lidar_app_stop();
+        printf("[LIDAR] Arrete\r\n");
+        return 0;
+    }
+
+    if (argc == 2 && strcmp(argv[1], "auto") == 0) {
+        if (!lidar_app_set_target_hz(5U)) {
+            return -1;
+        }
+        printf("[LIDAR] Regulation auto 5 Hz activee\r\n");
+        return 0;
+    }
+
+    long val = 0;
+    if (argc == 3 && strcmp(argv[1], "pwm") == 0 && parse_long(argv[2], &val)) {
+        if (val < 0 || val > 1000 || !lidar_app_set_duty((uint16_t)val)) {
+            printf("Usage : lidar pwm <0..1000>\r\n");
+            return -1;
+        }
+        printf("[LIDAR] PWM manuel = %ld / 1000\r\n", val);
+        return 0;
+    }
+
+    if (argc == 3 && strcmp(argv[1], "hz") == 0 && parse_long(argv[2], &val)) {
+        if (val < 4 || val > 10 || !lidar_app_set_target_hz((uint8_t)val)) {
+            printf("Usage : lidar hz <4..10>\r\n");
+            return -1;
+        }
+        printf("[LIDAR] Cible regulation = %ld Hz\r\n", val);
+        return 0;
+    }
+
+    if (argc == 3 && strcmp(argv[1], "stream") == 0) {
+        if (strcmp(argv[2], "on") == 0) {
+            lidar_app_set_stream(true);
+            printf("[LIDAR] Stream BLE active\r\n");
+            return 0;
+        }
+        if (strcmp(argv[2], "off") == 0) {
+            lidar_app_set_stream(false);
+            printf("[LIDAR] Stream BLE desactive\r\n");
+            return 0;
+        }
+    }
+
+    printf("Usage : lidar [start|stop|status|auto|hz <4..10>|pwm <0..1000>|stream <on|off>]\r\n");
+    return -1;
+}
+
 static const shell_cmd_t s_cmds[] = {
     { "help",     "help",                        "Liste des commandes",               cmd_help     },
     { "motor",    "motor <1|2|all> <-1000..1000>", "Commande boucle ouverte (+trim)", cmd_motor    },
@@ -411,6 +604,8 @@ static const shell_cmd_t s_cmds[] = {
     { "bias",     "bias [-200..200]",            "Corrige derive G/D roues (mm/tick)", cmd_bias    },
     { "odom",     "odom [reset]",                "Pose (X,Y,Cap) + ticks M1 vs M2",   cmd_odom     },
     { "pid",      "pid [kp ki kd | reset]",      "Affiche/regle gains PID",           cmd_pid      },
+    { "servo",    "servo [open|close|off|<1|2> <deg>]", "Pilote servos / pince canette", cmd_servo  },
+    { "lidar",    "lidar [start|stop|status|pwm|hz]",   "Pilote LiDAR YDLIDAR X2",     cmd_lidar  },
     { "stop",     "stop [1|2|all]",              "Arret en roue libre",               cmd_stop     },
     { "brake",    "brake <1|2|all>",             "Arret avec frein",                  cmd_brake    },
     { "status",   "status",                      "Diagnostic moteurs + odom + trim",  cmd_status   },

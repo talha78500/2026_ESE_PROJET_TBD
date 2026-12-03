@@ -61,18 +61,19 @@
 #endif
 
 #ifndef MOTOR_TRIM_DEFAULT
-#define MOTOR_TRIM_DEFAULT        (-135)
+#define MOTOR_TRIM_DEFAULT        (-160)
 #endif
 
 /* Biais de circonference/glissement entre roue droite (M1) et roue gauche (M2) en pour-mille (-200..+200).
  * bias > 0 signifie que M1 (droite) avance un peu plus par tick que M2 (gauche) -> corrige une derive vers la gauche.
- * Calibre d'apres 55 mm de derive a gauche sur 1500 mm (entraxe 104 mm) : 2*55*104 / 1500^2 * 1000 ~= 5.1 ‰. */
+ * bias < 0 signifie que M2 (gauche) avance plus par tick que M1 (droite) -> corrige une derive vers la droite.
+ * Calibre sur move 2600 (entraxe 104 mm) : -3.5 ‰ laissait ~29 mm de moyenne a droite -> -3.5 - 0.9 = -4.4 ‰. */
 #ifndef MOTOR_WHEEL_BIAS_MAX
 #define MOTOR_WHEEL_BIAS_MAX      200.0f
 #endif
 
 #ifndef MOTOR_WHEEL_BIAS_DEFAULT
-#define MOTOR_WHEEL_BIAS_DEFAULT  5.5f
+#define MOTOR_WHEEL_BIAS_DEFAULT  (-4.4f)
 #endif
 
 typedef enum {

@@ -197,6 +197,64 @@
       padding: 10px 12px;
       font-size: 0.88rem;
     }
+    button.btn-open { background: #16a34a; color: #f0fdf4; }
+    button.btn-open:hover:not(:disabled) { filter: brightness(1.1); }
+    button.btn-close { background: #d97706; color: #fffbeb; }
+    button.btn-close:hover:not(:disabled) { filter: brightness(1.1); }
+    .servo-slider {
+      flex: 1;
+      min-width: 140px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    .servo-slider:disabled { opacity: 0.5; cursor: not-allowed; }
+    .lidar-layout {
+      display: grid;
+      grid-template-columns: minmax(280px, 600px) 1fr;
+      gap: 14px;
+      align-items: start;
+    }
+    @media (max-width: 900px) {
+      .lidar-layout { grid-template-columns: 1fr; }
+    }
+    .lidar-canvas-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 3 / 2;
+      background: #020617;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    #lidarCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: crosshair;
+    }
+    .lidar-stats {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .lidar-stat {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 0.82rem;
+    }
+    .lidar-stat .k {
+      color: var(--muted);
+      font-size: 0.74rem;
+      display: block;
+    }
+    .lidar-stat .v {
+      color: var(--text);
+      font-weight: 600;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
     code { color: #bae6fd; }
   </style>
 </head>
@@ -268,6 +326,151 @@
     <div class="card">
       <div class="card-head">
         <div class="row" style="gap:8px;">
+          <h2 style="margin:0;">4. Pince Canette (Servos PA11 / PA12)</h2>
+          <span id="gripBadge" class="badge">Pince : RELACHEE</span>
+        </div>
+        <div class="row" style="gap:8px;">
+          <label class="sub" for="gripMaskSelect" style="font-size:0.82rem;">Actifs :</label>
+          <select id="gripMaskSelect" class="trim-input servo-act" style="width:auto;" disabled>
+            <option value="all" selected>S1 + S2</option>
+            <option value="1">Servo 1 (PA11)</option>
+            <option value="2">Servo 2 (PA12)</option>
+          </select>
+          <button id="btnGripStatus" class="secondary btn-sm servo-act" type="button" disabled>Sync</button>
+        </div>
+      </div>
+
+      <div class="row" style="margin-bottom:10px;">
+        <button id="btnGripOpen" class="btn-open servo-act" type="button" disabled>Ouvrir la pince</button>
+        <button id="btnGripClose" class="btn-close servo-act" type="button" disabled>Fermer la pince</button>
+        <button id="btnGripOff" class="secondary servo-act" type="button" disabled>Relacher (off)</button>
+      </div>
+
+      <div class="trim-box">
+        <span class="sub" style="font-size:0.84rem; color:var(--text);"><strong>Reglage servo :</strong></span>
+        <select id="servoSel" class="trim-input servo-inp" style="width:auto;" disabled>
+          <option value="1" selected>Servo 1 (PA11)</option>
+          <option value="2">Servo 2 (PA12)</option>
+        </select>
+        <span id="servoCurBadge" class="badge">40° (RELACHE)</span>
+        <button id="btnServoMinus" class="secondary btn-sm servo-act" type="button" disabled>-5°</button>
+        <input id="servoSlider" class="servo-slider servo-inp" type="range" min="0" max="180" step="1" value="40" disabled />
+        <input id="servoAngleInput" class="trim-input servo-inp" type="number" min="0" max="180" step="1" value="40" style="width:68px;" disabled />
+        <button id="btnServoPlus" class="secondary btn-sm servo-act" type="button" disabled>+5°</button>
+        <button id="btnServoGo" class="btn-sm servo-act" type="button" disabled>Aller</button>
+      </div>
+
+      <div class="trim-box" style="margin-bottom:0;">
+        <span class="sub" style="font-size:0.84rem; color:var(--text);"><strong>Ouverte (°) :</strong></span>
+        <input id="servoOpenInput" class="trim-input servo-inp" type="number" min="0" max="180" step="1" value="40" style="width:68px;" disabled />
+        <button id="btnServoTestOpen" class="secondary btn-sm servo-act" type="button" disabled>Tester</button>
+        <button id="btnServoSetOpen" class="secondary btn-sm servo-act" type="button" disabled>Angle actuel</button>
+
+        <span class="sub" style="font-size:0.84rem; color:var(--text); margin-left:6px;"><strong>Fermee (°) :</strong></span>
+        <input id="servoCloseInput" class="trim-input servo-inp" type="number" min="0" max="180" step="1" value="120" style="width:68px;" disabled />
+        <button id="btnServoTestClose" class="secondary btn-sm servo-act" type="button" disabled>Tester</button>
+        <button id="btnServoSetClose" class="secondary btn-sm servo-act" type="button" disabled>Angle actuel</button>
+
+        <button id="btnServoSaveCfg" class="btn-sm servo-act" type="button" disabled>Appliquer Ouv/Ferm</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <div class="row" style="gap:8px;">
+          <h2 style="margin:0;">5. Carte Terrain 3 m &times; 2 m (YDLIDAR X2 + Odometrie)</h2>
+          <span id="lidarBadge" class="badge">ARRETE</span>
+        </div>
+        <div class="row" style="gap:8px;">
+          <button id="btnLidarStart" class="btn-open btn-sm lidar-act" type="button" disabled>Demarrer LiDAR</button>
+          <button id="btnLidarStop" class="btn-close btn-sm lidar-act" type="button" disabled>Arreter</button>
+          <button id="btnLidarResetOdom" class="secondary btn-sm lidar-act" type="button" disabled>Reset Odom</button>
+          <button id="btnLidarStatus" class="secondary btn-sm lidar-act" type="button" disabled>Diagnostic</button>
+        </div>
+      </div>
+
+      <div class="lidar-layout">
+        <div>
+          <div class="lidar-canvas-wrap">
+            <canvas id="lidarCanvas" width="600" height="400"></canvas>
+          </div>
+          <div id="lidarHoverInfo" class="sub" style="margin-top:6px; font-size:0.8rem; font-family:ui-monospace, monospace;">
+            Survol : passez la souris sur le terrain 3 m x 2 m
+          </div>
+        </div>
+
+        <div>
+          <div class="trim-box">
+            <span class="sub" style="font-size:0.84rem; color:var(--text);"><strong>Terrain 3&times;2m :</strong></span>
+            <label class="sub" for="lidarRotSelect" style="font-size:0.82rem;">Capteur</label>
+            <select id="lidarRotSelect" class="trim-input" style="width:auto;">
+              <option value="0">0°</option>
+              <option value="90">+90°</option>
+              <option value="180" selected>180°</option>
+              <option value="270">-90°</option>
+            </select>
+            <label class="chk"><input id="chkLidarClipArena" type="checkbox" checked /> Zone 3&times;2m seule</label>
+            <label class="chk"><input id="chkLidarOdom" type="checkbox" checked /> Suivre odometrie</label>
+            <label class="chk"><input id="chkLidarTrail" type="checkbox" /> Remanence</label>
+            <label class="chk"><input id="chkLidarPause" type="checkbox" /> Pause</label>
+            <button id="btnLidarClear" class="secondary btn-sm" type="button">Effacer</button>
+          </div>
+
+          <div class="trim-box">
+            <span class="sub" style="font-size:0.84rem; color:var(--text);"><strong>Depart :</strong></span>
+            <select id="lidarStartPreset" class="trim-input" style="width:auto;">
+              <option value="center_up" selected>Centre (150, 100 cm · Haut)</option>
+              <option value="center_right">Centre (150, 100 cm · Droite)</option>
+              <option value="edge_left">Bord gauche (20, 100 cm · Droite)</option>
+              <option value="edge_bottom">Bord bas (150, 20 cm · Haut)</option>
+              <option value="corner_bl">Coin bas-gauche (20, 20 cm · Droite)</option>
+              <option value="corner_tl">Coin haut-gauche (20, 180 cm · Droite)</option>
+              <option value="corner_br">Coin bas-droit (280, 20 cm · Gauche)</option>
+              <option value="custom">Personnalise...</option>
+            </select>
+            <span class="sub" style="font-size:0.8rem;">X:</span>
+            <input id="lidarStartX" class="trim-input" type="number" min="0" max="300" step="5" value="150" style="width:64px;" title="Position depart X en cm (0..300)" />
+            <span class="sub" style="font-size:0.8rem;">Y:</span>
+            <input id="lidarStartY" class="trim-input" type="number" min="0" max="200" step="5" value="100" style="width:64px;" title="Position depart Y en cm (0..200)" />
+            <span class="sub" style="font-size:0.8rem;">Cap°:</span>
+            <input id="lidarStartCap" class="trim-input" type="number" min="-180" max="360" step="15" value="90" style="width:64px;" title="Cap initial (0=Droite, 90=Haut, 180=Gauche, -90=Bas)" />
+          </div>
+
+          <div class="trim-box">
+            <span class="sub" style="font-size:0.84rem; color:var(--text);"><strong>Vitesse moteur :</strong></span>
+            <select id="lidarHzSelect" class="trim-input lidar-inp" style="width:auto;" disabled>
+              <option value="4">4 Hz</option>
+              <option value="5" selected>5 Hz (recommande)</option>
+              <option value="6">6 Hz</option>
+              <option value="7">7 Hz</option>
+              <option value="8">8 Hz</option>
+            </select>
+            <button id="btnLidarSetHz" class="secondary btn-sm lidar-act" type="button" disabled>Auto Hz</button>
+            <span class="sub" style="font-size:0.82rem;">PWM :</span>
+            <input id="lidarPwmInput" class="trim-input lidar-inp" type="number" min="0" max="1000" step="10" value="350" style="width:74px;" disabled />
+            <button id="btnLidarSetPwm" class="secondary btn-sm lidar-act" type="button" disabled>Appliquer</button>
+          </div>
+
+          <div class="lidar-stats">
+            <div class="lidar-stat"><span class="k">Pose robot (terrain)</span><span id="lidarStatPose" class="v">1.50 m, 1.00 m · 90°</span></div>
+            <div class="lidar-stat"><span class="k">Points terrain / scan</span><span id="lidarStatPts" class="v">--</span></div>
+            <div class="lidar-stat"><span class="k">Vitesse / PWM</span><span id="lidarStatRot" class="v">--</span></div>
+            <div class="lidar-stat"><span class="k">Point le plus proche</span><span id="lidarStatMin" class="v">--</span></div>
+            <div class="lidar-stat"><span class="k">Alimentation Boost 5V</span><span id="lidarStatPwr" class="v">--</span></div>
+            <div class="lidar-stat"><span class="k">Paquets OK/Rej · UART Err</span><span id="lidarStatPkts" class="v">--</span></div>
+          </div>
+
+          <div class="sub" style="margin-top:10px; font-size:0.8rem;">
+            Terrain fixe <code>3,00 m &times; 2,00 m</code> (origine <code>(0,0)</code> en bas a gauche, grille <code>50 cm</code>).
+            Couleurs par distance au robot : rouge &lt; 35 cm, ambre &lt; 1 m, bleu &ge; 1 m.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <div class="row" style="gap:8px;">
           <h2 style="margin:0;">Console STM32 (USART3 en direct)</h2>
           <span id="stmLogCount" class="badge">0 lignes</span>
         </div>
@@ -311,6 +514,9 @@
         <button type="button" class="secondary chip cmd-quick" data-cmd="charge" disabled>charge</button>
         <button type="button" class="secondary chip cmd-quick" data-cmd="charge off" disabled>charge off</button>
         <button type="button" class="secondary chip cmd-quick" data-cmd="boost" disabled>boost</button>
+        <button type="button" class="secondary chip cmd-quick" data-cmd="lidar start" disabled>lidar start</button>
+        <button type="button" class="secondary chip cmd-quick" data-cmd="lidar stop" disabled>lidar stop</button>
+        <button type="button" class="secondary chip cmd-quick" data-cmd="lidar" disabled>lidar</button>
         <button type="button" class="secondary chip cmd-quick" data-cmd="stop" disabled>stop</button>
       </div>
       <form id="stmCmdForm" class="cmd-bar">
@@ -344,6 +550,7 @@
     const BLE_EVT_FLASH_DONE      = 0x84;
     const BLE_EVT_COMMIT_ACCEPTED = 0x85;
     const BLE_EVT_STM32_LOG       = 0x86;
+    const BLE_EVT_LIDAR_DATA      = 0x87;
 
     const STM_STATUS_MSG = {
       0: "OK : firmware programme et redemarre",
@@ -387,6 +594,57 @@
     let stmLogLines = [];
     let cmdHistory = [];
     let cmdHistoryIdx = -1;
+    const servoCfg = {
+      1: { deg: 40, open: 40, close: 120, attached: false, us: 0 },
+      2: { deg: 40, open: 40, close: 120, attached: false, us: 0 }
+    };
+    const ARENA_W_MM = 3000;
+    const ARENA_H_MM = 2000;
+    const ARENA_PRESETS = {
+      center_up:    { xCm: 150, yCm: 100, capDeg: 90 },
+      center_right: { xCm: 150, yCm: 100, capDeg: 0 },
+      edge_left:    { xCm: 20,  yCm: 100, capDeg: 0 },
+      edge_bottom:  { xCm: 150, yCm: 20,  capDeg: 90 },
+      corner_bl:    { xCm: 20,  yCm: 20,  capDeg: 0 },
+      corner_tl:    { xCm: 20,  yCm: 180, capDeg: 0 },
+      corner_br:    { xCm: 280, yCm: 20,  capDeg: 180 }
+    };
+    const lidarState = {
+      rxScan: null,
+      currentPts: [],
+      prevPts: [],
+      inArenaPts: 0,
+      scanId: 0,
+      periodMs: 0,
+      running: false,
+      autoSpeed: true,
+      pwr5v: false,
+      duty: 0,
+      targetPeriodMs: 200,
+      lastScanPts: 0,
+      validPkts: 0,
+      rejectedPkts: 0,
+      uartErr: 0,
+      odom: { xMm: 0, yMm: 0, thetaDeg: 0, moving: false },
+      path: [{ xMm: 1500, yMm: 1000 }],
+      minPt: null,
+      hoverPt: null
+    };
+
+    function setBadge(el, text, cls) {
+      el.textContent = text;
+      el.className = "badge" + (cls ? " " + cls : "");
+    }
+
+    function refreshServoInputs() {
+      const id = parseInt($("servoSel").value, 10) || 1;
+      const s = servoCfg[id];
+      $("servoSlider").value = String(s.deg);
+      $("servoAngleInput").value = String(s.deg);
+      $("servoOpenInput").value = String(s.open);
+      $("servoCloseInput").value = String(s.close);
+      setBadge($("servoCurBadge"), `${s.deg}° (${s.attached ? s.us + " us" : "RELACHE"})`, s.attached ? "ok" : "");
+    }
 
     function updateStmLogCount() {
       const n = stmLogLines.length;
@@ -436,6 +694,28 @@
           $("biasInput").value = String(bVal);
           $("biasBadge").textContent = `Biais : ${bVal > 0 ? "+" + bVal.toFixed(1) : bVal.toFixed(1)}`;
         }
+        const mGrip = line.match(/^\[SERVO\]\s*Pince\s*:\s*([A-Z]+)\s*\(mask=([^)]+)\)/);
+        if (mGrip) {
+          const st = mGrip[1];
+          const cls = (st === "OUVERTE") ? "ok" : ((st === "FERMEE") ? "warn" : "");
+          setBadge($("gripBadge"), `Pince : ${st}`, cls);
+          const mk = mGrip[2];
+          $("gripMaskSelect").value = (mk === "1+2") ? "all" : mk;
+        }
+        const mSrv = line.match(/^\[SERVO\]\s*S([12])\s*\([^)]*\)\s*:\s*(\d+)\s*deg\s*\((\d+)\s*us,\s*(ACTIF|RELACHE)\)\s*\|\s*Open=(\d+)\s*deg,\s*Close=(\d+)\s*deg/);
+        if (mSrv) {
+          const id = parseInt(mSrv[1], 10);
+          servoCfg[id] = {
+            deg: parseInt(mSrv[2], 10),
+            us: parseInt(mSrv[3], 10),
+            attached: (mSrv[4] === "ACTIF"),
+            open: parseInt(mSrv[5], 10),
+            close: parseInt(mSrv[6], 10)
+          };
+          if (parseInt($("servoSel").value, 10) === id) {
+            refreshServoInputs();
+          }
+        }
         appendStm32LineLocal(line);
       }
     }
@@ -444,11 +724,6 @@
       const now = new Date().toLocaleTimeString();
       $("log").textContent += `[${now}] ${msg}\n`;
       $("log").scrollTop = $("log").scrollHeight;
-    }
-
-    function setBadge(el, text, cls) {
-      el.textContent = text;
-      el.className = "badge" + (cls ? " " + cls : "");
     }
 
     function updateTargetUi() {
@@ -488,7 +763,401 @@
       $("btnBiasPlus").disabled = !canCmd;
       $("btnApplyBias").disabled = !canCmd;
       $("btnResetBias").disabled = !canCmd;
+      document.querySelectorAll(".servo-inp").forEach((el) => { el.disabled = !connected || isBusy; });
+      document.querySelectorAll(".servo-act").forEach((el) => { el.disabled = !canCmd; });
+      document.querySelectorAll(".lidar-inp").forEach((el) => { el.disabled = !connected || isBusy; });
+      document.querySelectorAll(".lidar-act").forEach((el) => { el.disabled = !canCmd; });
       document.querySelectorAll(".cmd-quick").forEach((b) => { b.disabled = !canCmd; });
+    }
+
+    function lidarColorForDist(distMm) {
+      if (distMm < 350) return "#f87171";
+      if (distMm < 1000) return "#fbbf24";
+      return "#38bdf8";
+    }
+
+    function lidarDisplayAngle(deg) {
+      const off = parseInt($("lidarRotSelect").value, 10) || 0;
+      return (((deg + off) % 360) + 360) % 360;
+    }
+
+    function lidarGetStartPose() {
+      const xCm = Math.max(0, Math.min(300, Number($("lidarStartX").value) || 0));
+      const yCm = Math.max(0, Math.min(200, Number($("lidarStartY").value) || 0));
+      const capDeg = Number($("lidarStartCap").value) || 0;
+      return {
+        xMm: xCm * 10,
+        yMm: yCm * 10,
+        capDeg,
+        capRad: (capDeg * Math.PI) / 180
+      };
+    }
+
+    function lidarGetRobotPoseArena() {
+      const start = lidarGetStartPose();
+      const useOdom = Boolean($("chkLidarOdom") && $("chkLidarOdom").checked);
+      if (!useOdom) {
+        return { xMm: start.xMm, yMm: start.yMm, headingDeg: start.capDeg, headingRad: start.capRad };
+      }
+      const c0 = Math.cos(start.capRad);
+      const s0 = Math.sin(start.capRad);
+      const ox = lidarState.odom.xMm;
+      const oy = lidarState.odom.yMm;
+      const headingDeg = start.capDeg + lidarState.odom.thetaDeg;
+      return {
+        xMm: start.xMm + ox * c0 - oy * s0,
+        yMm: start.yMm + ox * s0 + oy * c0,
+        headingDeg,
+        headingRad: (headingDeg * Math.PI) / 180
+      };
+    }
+
+    function lidarPointToArena(p, pose) {
+      const off = parseInt($("lidarRotSelect").value, 10) || 0;
+      const rad = ((p.a + off) * Math.PI) / 180;
+      const ang = pose.headingRad - rad;
+      return {
+        ax: pose.xMm + p.d * Math.cos(ang),
+        ay: pose.yMm + p.d * Math.sin(ang)
+      };
+    }
+
+    function isInsideArena(ax, ay) {
+      return ax >= -20 && ax <= ARENA_W_MM + 20 && ay >= -20 && ay <= ARENA_H_MM + 20;
+    }
+
+    function getArenaMetrics(w, h) {
+      const padL = 38;
+      const padR = 14;
+      const padT = 16;
+      const padB = 26;
+      const scale = Math.min((w - padL - padR) / ARENA_W_MM, (h - padT - padB) / ARENA_H_MM);
+      const mapW = ARENA_W_MM * scale;
+      const mapH = ARENA_H_MM * scale;
+      const ox = padL + (w - padL - padR - mapW) / 2;
+      const oy = padT + (h - padT - padB - mapH) / 2;
+      return { ox, oy, mapW, mapH, scale };
+    }
+
+    function arenaToCanvas(axMm, ayMm, m) {
+      return {
+        px: m.ox + axMm * m.scale,
+        py: m.oy + m.mapH - ayMm * m.scale
+      };
+    }
+
+    function lidarFormatDist(distMm) {
+      return distMm >= 1000 ? `${(distMm / 1000).toFixed(2)} m` : `${Math.round(distMm / 10)} cm`;
+    }
+
+    function renderLidarCanvas() {
+      const canvas = $("lidarCanvas");
+      if (!canvas) return;
+      const rect = canvas.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      const wCss = Math.max(280, Math.round(rect.width || 600));
+      const hCss = Math.max(186, Math.round(rect.height || Math.round((wCss * 2) / 3)));
+      const wPx = Math.round(wCss * dpr);
+      const hPx = Math.round(hCss * dpr);
+      if (canvas.width !== wPx || canvas.height !== hPx) {
+        canvas.width = wPx;
+        canvas.height = hPx;
+      }
+
+      const ctx = canvas.getContext("2d");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const m = getArenaMetrics(wCss, hCss);
+      const pose = lidarGetRobotPoseArena();
+      const clipArena = Boolean($("chkLidarClipArena") && $("chkLidarClipArena").checked);
+
+      ctx.fillStyle = "#020617";
+      ctx.fillRect(0, 0, wCss, hCss);
+
+      /* Quadrillage 50 cm du terrain 3 m x 2 m */
+      ctx.lineWidth = 1;
+      ctx.font = "11px ui-monospace, SFMono-Regular, monospace";
+      for (let x = 0; x <= ARENA_W_MM; x += 500) {
+        const { px } = arenaToCanvas(x, 0, m);
+        ctx.strokeStyle = (x % 1000 === 0) ? "#334155" : "#1e293b";
+        ctx.beginPath();
+        ctx.moveTo(px, m.oy);
+        ctx.lineTo(px, m.oy + m.mapH);
+        ctx.stroke();
+
+        ctx.fillStyle = "#94a3b8";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "top";
+        ctx.fillText(`${(x / 1000).toFixed(x % 1000 === 0 ? 0 : 1)}m`, px, m.oy + m.mapH + 6);
+      }
+
+      for (let y = 0; y <= ARENA_H_MM; y += 500) {
+        const { py } = arenaToCanvas(0, y, m);
+        ctx.strokeStyle = (y % 1000 === 0) ? "#334155" : "#1e293b";
+        ctx.beginPath();
+        ctx.moveTo(m.ox, py);
+        ctx.lineTo(m.ox + m.mapW, py);
+        ctx.stroke();
+
+        ctx.fillStyle = "#94a3b8";
+        ctx.textAlign = "right";
+        ctx.textBaseline = "middle";
+        ctx.fillText(`${(y / 1000).toFixed(y % 1000 === 0 ? 0 : 1)}m`, m.ox - 6, py);
+      }
+
+      /* Bordure officielle 3 m x 2 m */
+      ctx.strokeStyle = "#64748b";
+      ctx.lineWidth = 1.6;
+      ctx.strokeRect(m.ox, m.oy, m.mapW, m.mapH);
+
+      /* Zone clippee sur le terrain 3x2 m (optionnellement desactivable) */
+      ctx.save();
+      if (clipArena) {
+        ctx.beginPath();
+        ctx.rect(m.ox - 3, m.oy - 3, m.mapW + 6, m.mapH + 6);
+        ctx.clip();
+      }
+
+      const rPos = arenaToCanvas(pose.xMm, pose.yMm, m);
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.14)";
+      ctx.lineWidth = 1;
+      for (const rMm of [500, 1000]) {
+        ctx.beginPath();
+        ctx.arc(rPos.px, rPos.py, rMm * m.scale, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      /* Marqueur position de depart */
+      const start = lidarGetStartPose();
+      const sPos = arenaToCanvas(start.xMm, start.yMm, m);
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.55)";
+      ctx.beginPath();
+      ctx.moveTo(sPos.px - 5, sPos.py);
+      ctx.lineTo(sPos.px + 5, sPos.py);
+      ctx.moveTo(sPos.px, sPos.py - 5);
+      ctx.lineTo(sPos.px, sPos.py + 5);
+      ctx.stroke();
+
+      /* Trace de deplacement odométrique du robot */
+      if (lidarState.path.length > 1) {
+        ctx.strokeStyle = "rgba(34, 197, 94, 0.65)";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        for (let i = 0; i < lidarState.path.length; i++) {
+          const pt = arenaToCanvas(lidarState.path[i].xMm, lidarState.path[i].yMm, m);
+          if (i === 0) ctx.moveTo(pt.px, pt.py);
+          else ctx.lineTo(pt.px, pt.py);
+        }
+        ctx.stroke();
+      }
+
+      if ($("chkLidarTrail").checked && lidarState.prevPts.length > 0) {
+        ctx.fillStyle = "rgba(56, 189, 248, 0.25)";
+        for (const p of lidarState.prevPts) {
+          const { ax, ay } = lidarPointToArena(p, pose);
+          if (clipArena && !isInsideArena(ax, ay)) continue;
+          const { px, py } = arenaToCanvas(ax, ay, m);
+          ctx.fillRect(px - 1.2, py - 1.2, 2.4, 2.4);
+        }
+      }
+
+      let best = null;
+      let shownCount = 0;
+      for (const p of lidarState.currentPts) {
+        const { ax, ay } = lidarPointToArena(p, pose);
+        if (clipArena && !isInsideArena(ax, ay)) continue;
+        shownCount++;
+        if (!best || p.d < best.d) best = { ...p, ax, ay };
+        const { px, py } = arenaToCanvas(ax, ay, m);
+        ctx.fillStyle = lidarColorForDist(p.d);
+        ctx.beginPath();
+        ctx.arc(px, py, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      lidarState.inArenaPts = shownCount;
+      lidarState.minPt = best;
+
+      if (best) {
+        const { px, py } = arenaToCanvas(best.ax, best.ay, m);
+        ctx.strokeStyle = "#f43f5e";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(px, py, 6, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      if (lidarState.hoverPt) {
+        const { px, py } = arenaToCanvas(lidarState.hoverPt.ax, lidarState.hoverPt.ay, m);
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(px, py, 5.5, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      /* Empreinte et orientation reelle du robot sur la carte */
+      const robotRadiusPx = Math.max(7, Math.min(18, 90 * m.scale));
+      ctx.fillStyle = "rgba(34, 197, 94, 0.16)";
+      ctx.strokeStyle = "#22c55e";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(rPos.px, rPos.py, robotRadiusPx, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      const fwdX = Math.cos(pose.headingRad);
+      const fwdY = -Math.sin(pose.headingRad);
+      const leftX = -Math.sin(pose.headingRad);
+      const leftY = -Math.cos(pose.headingRad);
+      ctx.fillStyle = "#22c55e";
+      ctx.beginPath();
+      ctx.moveTo(rPos.px + fwdX * (robotRadiusPx + 3), rPos.py + fwdY * (robotRadiusPx + 3));
+      ctx.lineTo(rPos.px - fwdX * (robotRadiusPx * 0.6) + leftX * (robotRadiusPx * 0.65),
+                 rPos.py - fwdY * (robotRadiusPx * 0.6) + leftY * (robotRadiusPx * 0.65));
+      ctx.lineTo(rPos.px - fwdX * (robotRadiusPx * 0.6) - leftX * (robotRadiusPx * 0.65),
+                 rPos.py - fwdY * (robotRadiusPx * 0.6) - leftY * (robotRadiusPx * 0.65));
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    function updateLidarStatsUi() {
+      const hz = lidarState.periodMs > 0 ? (1000 / lidarState.periodMs).toFixed(2) : "--";
+      let badgeTxt = lidarState.running ? `ACTIF · ${hz} Hz` : "ARRETE";
+      let badgeCls = lidarState.running ? "ok" : "";
+      if (lidarState.running && !lidarState.pwr5v) {
+        badgeTxt = "BOOST 5V INACTIF";
+        badgeCls = "warn";
+      }
+      setBadge($("lidarBadge"), badgeTxt, badgeCls);
+
+      const pose = lidarGetRobotPoseArena();
+      $("lidarStatPose").textContent =
+        `${(pose.xMm / 1000).toFixed(2)} m, ${(pose.yMm / 1000).toFixed(2)} m · ${pose.headingDeg.toFixed(1)}°`;
+      $("lidarStatPts").textContent = `${lidarState.inArenaPts} / ${lidarState.currentPts.length} (scan: ${lidarState.lastScanPts})`;
+      $("lidarStatRot").textContent = `${hz} Hz (${lidarState.periodMs} ms) · ${lidarState.duty}/1000`;
+      $("lidarStatMin").textContent = lidarState.minPt
+        ? `${lidarState.minPt.d} mm @ ${lidarDisplayAngle(lidarState.minPt.a).toFixed(1)}°`
+        : "--";
+      $("lidarStatPwr").textContent = lidarState.pwr5v ? "ACTIF (+5V OK)" : "INACTIF ('boost')";
+      $("lidarStatPkts").textContent = `#${lidarState.scanId} · ${lidarState.validPkts}/${lidarState.rejectedPkts} · err=${lidarState.uartErr}`;
+    }
+
+    function recordRobotPathPoint() {
+      const pose = lidarGetRobotPoseArena();
+      const last = lidarState.path[lidarState.path.length - 1];
+      if (!last || Math.hypot(pose.xMm - last.xMm, pose.yMm - last.yMm) >= 15) {
+        lidarState.path.push({ xMm: pose.xMm, yMm: pose.yMm });
+        if (lidarState.path.length > 350) {
+          lidarState.path.shift();
+        }
+      }
+    }
+
+    function commitLidarScan(scanObj) {
+      if (!scanObj || $("chkLidarPause").checked) return;
+      const pts = scanObj.pts.filter(Boolean);
+      if (pts.length === 0) return;
+      lidarState.prevPts = lidarState.currentPts;
+      lidarState.currentPts = pts;
+      lidarState.scanId = scanObj.id;
+      if (scanObj.periodMs > 0) lidarState.periodMs = scanObj.periodMs;
+      lidarState.lastScanPts = pts.length;
+      renderLidarCanvas();
+      updateLidarStatsUi();
+    }
+
+    function handleLidarPacket(pkt) {
+      if (pkt.length < 2) return;
+      const kind = pkt[1];
+      const dv = new DataView(pkt.buffer, pkt.byteOffset + 2, pkt.byteLength - 2);
+
+      if (kind === 0x02 && dv.byteLength >= 24) {
+        lidarState.running = dv.getUint8(0) !== 0;
+        lidarState.autoSpeed = dv.getUint8(2) !== 0;
+        lidarState.pwr5v = dv.getUint8(3) !== 0;
+        lidarState.duty = dv.getUint16(4, true);
+        const pMs = dv.getUint16(6, true);
+        if (pMs > 0) lidarState.periodMs = pMs;
+        lidarState.targetPeriodMs = dv.getUint16(8, true);
+        lidarState.lastScanPts = dv.getUint16(10, true);
+        lidarState.validPkts = dv.getUint32(12, true);
+        lidarState.rejectedPkts = dv.getUint32(16, true);
+        lidarState.uartErr = dv.getUint32(20, true);
+
+        let poseChanged = false;
+        if (dv.byteLength >= 32) {
+          const xMm = dv.getInt16(24, true);
+          const yMm = dv.getInt16(26, true);
+          const thetaDeg = dv.getInt16(28, true) / 100.0;
+          const moving = dv.getUint8(30) !== 0;
+          poseChanged = (xMm !== lidarState.odom.xMm) || (yMm !== lidarState.odom.yMm) ||
+                        (Math.abs(thetaDeg - lidarState.odom.thetaDeg) > 0.2);
+          lidarState.odom = { xMm, yMm, thetaDeg, moving };
+          if (poseChanged) {
+            recordRobotPathPoint();
+          }
+        }
+        if (document.activeElement !== $("lidarPwmInput")) {
+          $("lidarPwmInput").value = String(lidarState.duty);
+        }
+        if (poseChanged && !$("chkLidarPause").checked) {
+          renderLidarCanvas();
+        }
+        updateLidarStatsUi();
+        return;
+      }
+
+      if (kind === 0x01 && dv.byteLength >= 10) {
+        const scanId = dv.getUint16(0, true);
+        const totalPts = dv.getUint16(2, true);
+        const startIdx = dv.getUint16(4, true);
+        const chunkPts = dv.getUint8(6);
+        const periodMs = dv.getUint16(8, true);
+        if (dv.byteLength < 10 + chunkPts * 4 || totalPts === 0) return;
+
+        if (!lidarState.rxScan || lidarState.rxScan.id !== scanId) {
+          if (lidarState.rxScan && lidarState.rxScan.received >= Math.max(8, Math.floor(lidarState.rxScan.total * 0.6))) {
+            commitLidarScan(lidarState.rxScan);
+          }
+          lidarState.rxScan = {
+            id: scanId,
+            total: totalPts,
+            periodMs,
+            pts: new Array(totalPts),
+            received: 0
+          };
+        }
+
+        const rx = lidarState.rxScan;
+        if (periodMs > 0) rx.periodMs = periodMs;
+        for (let i = 0; i < chunkPts; i++) {
+          const idx = startIdx + i;
+          if (idx >= rx.total) continue;
+          const a = dv.getUint16(10 + i * 4, true) / 100.0;
+          const d = dv.getUint16(12 + i * 4, true);
+          if (!rx.pts[idx]) rx.received++;
+          rx.pts[idx] = { a, d };
+        }
+
+        if (rx.received >= rx.total) {
+          commitLidarScan(rx);
+          lidarState.rxScan = null;
+        }
+      }
+    }
+
+    function resetLidarView() {
+      const start = lidarGetStartPose();
+      lidarState.rxScan = null;
+      lidarState.currentPts = [];
+      lidarState.prevPts = [];
+      lidarState.inArenaPts = 0;
+      lidarState.minPt = null;
+      lidarState.hoverPt = null;
+      lidarState.path = [{ xMm: start.xMm, yMm: start.yMm }];
+      renderLidarCanvas();
+      updateLidarStatsUi();
     }
 
     async function sendStm32Command(rawText, clearInput = false) {
@@ -648,6 +1317,11 @@
         return;
       }
 
+      if (code === BLE_EVT_LIDAR_DATA) {
+        handleLidarPacket(pkt);
+        return;
+      }
+
       if (pendingWaiter) {
         pendingWaiter(pkt);
       }
@@ -673,8 +1347,10 @@
         device.addEventListener("gattserverdisconnected", () => {
           ctrlChar = null;
           dataChar = null;
+          lidarState.running = false;
           setBadge($("connBadge"), "Deconnecte", "");
           addLog("Deconnecte du nRF52840.");
+          updateLidarStatsUi();
           updateUiState();
         });
 
@@ -685,6 +1361,7 @@
         dataChar = await svc.getCharacteristic(DATA_UUID);
 
         clearStmLog();
+        resetLidarView();
         await ctrlChar.startNotifications();
         ctrlChar.addEventListener("characteristicvaluechanged", onCtrlNotify);
         await readCtrlInfo();
@@ -879,6 +1556,148 @@
       $("biasInput").value = "0.0";
       sendStm32Command("bias 0", false);
     });
+    function clampDeg(v) {
+      const n = parseInt(v, 10);
+      return Number.isNaN(n) ? 0 : Math.max(0, Math.min(180, n));
+    }
+    function sendCurrentServoAngle(deg) {
+      const id = $("servoSel").value;
+      const a = clampDeg(deg);
+      $("servoSlider").value = String(a);
+      $("servoAngleInput").value = String(a);
+      sendStm32Command(`servo ${id} ${a}`, false);
+    }
+    function sendCurrentServoCfg() {
+      const id = parseInt($("servoSel").value, 10) || 1;
+      const o = clampDeg($("servoOpenInput").value);
+      const c = clampDeg($("servoCloseInput").value);
+      $("servoOpenInput").value = String(o);
+      $("servoCloseInput").value = String(c);
+      servoCfg[id].open = o;
+      servoCfg[id].close = c;
+      sendStm32Command(`servo cfg ${id} ${o} ${c}`, false);
+    }
+    $("btnGripOpen").addEventListener("click", () => sendStm32Command("servo open", false));
+    $("btnGripClose").addEventListener("click", () => sendStm32Command("servo close", false));
+    $("btnGripOff").addEventListener("click", () => sendStm32Command("servo off", false));
+    $("btnGripStatus").addEventListener("click", () => sendStm32Command("servo status", false));
+    $("gripMaskSelect").addEventListener("change", () => sendStm32Command(`servo grip ${$("gripMaskSelect").value}`, false));
+    $("servoSel").addEventListener("change", refreshServoInputs);
+    $("servoSlider").addEventListener("input", () => {
+      $("servoAngleInput").value = $("servoSlider").value;
+    });
+    $("servoSlider").addEventListener("change", () => sendCurrentServoAngle($("servoSlider").value));
+    $("servoAngleInput").addEventListener("input", () => {
+      $("servoSlider").value = String(clampDeg($("servoAngleInput").value));
+    });
+    $("btnServoMinus").addEventListener("click", () => sendCurrentServoAngle(Number($("servoAngleInput").value) - 5));
+    $("btnServoPlus").addEventListener("click", () => sendCurrentServoAngle(Number($("servoAngleInput").value) + 5));
+    $("btnServoGo").addEventListener("click", () => sendCurrentServoAngle($("servoAngleInput").value));
+    $("btnServoTestOpen").addEventListener("click", () => sendStm32Command(`servo open ${$("servoSel").value}`, false));
+    $("btnServoTestClose").addEventListener("click", () => sendStm32Command(`servo close ${$("servoSel").value}`, false));
+    $("btnServoSetOpen").addEventListener("click", () => {
+      $("servoOpenInput").value = String(clampDeg($("servoAngleInput").value));
+      sendCurrentServoCfg();
+    });
+    $("btnServoSetClose").addEventListener("click", () => {
+      $("servoCloseInput").value = String(clampDeg($("servoAngleInput").value));
+      sendCurrentServoCfg();
+    });
+    $("btnServoSaveCfg").addEventListener("click", sendCurrentServoCfg);
+    $("btnLidarStart").addEventListener("click", () => sendStm32Command("lidar start", false));
+    $("btnLidarStop").addEventListener("click", () => sendStm32Command("lidar stop", false));
+    $("btnLidarStatus").addEventListener("click", () => sendStm32Command("lidar status", false));
+    $("btnLidarSetHz").addEventListener("click", () => sendStm32Command(`lidar hz ${$("lidarHzSelect").value}`, false));
+    $("btnLidarSetPwm").addEventListener("click", () => {
+      const pwm = Math.max(0, Math.min(1000, parseInt($("lidarPwmInput").value, 10) || 0));
+      $("lidarPwmInput").value = String(pwm);
+      sendStm32Command(`lidar pwm ${pwm}`, false);
+    });
+    $("btnLidarResetOdom").addEventListener("click", () => {
+      lidarState.odom = { xMm: 0, yMm: 0, thetaDeg: 0, moving: false };
+      const start = lidarGetStartPose();
+      lidarState.path = [{ xMm: start.xMm, yMm: start.yMm }];
+      renderLidarCanvas();
+      updateLidarStatsUi();
+      sendStm32Command("odom reset", false);
+    });
+    $("lidarStartPreset").addEventListener("change", () => {
+      const p = ARENA_PRESETS[$("lidarStartPreset").value];
+      if (p) {
+        $("lidarStartX").value = String(p.xCm);
+        $("lidarStartY").value = String(p.yCm);
+        $("lidarStartCap").value = String(p.capDeg);
+      }
+      const start = lidarGetStartPose();
+      lidarState.path = [{ xMm: start.xMm, yMm: start.yMm }];
+      recordRobotPathPoint();
+      renderLidarCanvas();
+      updateLidarStatsUi();
+    });
+    const onManualStartChange = () => {
+      $("lidarStartPreset").value = "custom";
+      const start = lidarGetStartPose();
+      lidarState.path = [{ xMm: start.xMm, yMm: start.yMm }];
+      recordRobotPathPoint();
+      renderLidarCanvas();
+      updateLidarStatsUi();
+    };
+    $("lidarStartX").addEventListener("change", onManualStartChange);
+    $("lidarStartY").addEventListener("change", onManualStartChange);
+    $("lidarStartCap").addEventListener("change", onManualStartChange);
+    $("lidarRotSelect").addEventListener("change", () => {
+      renderLidarCanvas();
+      updateLidarStatsUi();
+    });
+    $("chkLidarClipArena").addEventListener("change", () => {
+      renderLidarCanvas();
+      updateLidarStatsUi();
+    });
+    $("chkLidarOdom").addEventListener("change", () => {
+      const start = lidarGetStartPose();
+      lidarState.path = [{ xMm: start.xMm, yMm: start.yMm }];
+      recordRobotPathPoint();
+      renderLidarCanvas();
+      updateLidarStatsUi();
+    });
+    $("chkLidarTrail").addEventListener("change", renderLidarCanvas);
+    $("btnLidarClear").addEventListener("click", resetLidarView);
+    $("lidarCanvas").addEventListener("mousemove", (e) => {
+      if (lidarState.currentPts.length === 0) return;
+      const canvas = $("lidarCanvas");
+      const rect = canvas.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      const m = getArenaMetrics(rect.width, rect.height);
+      const pose = lidarGetRobotPoseArena();
+      const clipArena = Boolean($("chkLidarClipArena") && $("chkLidarClipArena").checked);
+      let nearest = null;
+      let bestDist2 = 14 * 14;
+      for (const p of lidarState.currentPts) {
+        const { ax, ay } = lidarPointToArena(p, pose);
+        if (clipArena && !isInsideArena(ax, ay)) continue;
+        const { px, py } = arenaToCanvas(ax, ay, m);
+        const dx = px - x;
+        const dy = py - y;
+        const d2 = dx * dx + dy * dy;
+        if (d2 < bestDist2) {
+          bestDist2 = d2;
+          nearest = { ...p, ax, ay };
+        }
+      }
+      lidarState.hoverPt = nearest;
+      $("lidarHoverInfo").textContent = nearest
+        ? `Survol : terrain=(${(nearest.ax / 1000).toFixed(2)} m, ${(nearest.ay / 1000).toFixed(2)} m) · robot=${nearest.d} mm @ ${lidarDisplayAngle(nearest.a).toFixed(1)}°`
+        : "Survol : passez la souris sur le terrain 3 m x 2 m";
+      renderLidarCanvas();
+    });
+    $("lidarCanvas").addEventListener("mouseleave", () => {
+      lidarState.hoverPt = null;
+      $("lidarHoverInfo").textContent = "Survol : passez la souris sur le terrain 3 m x 2 m";
+      renderLidarCanvas();
+    });
+    renderLidarCanvas();
+    updateLidarStatsUi();
     document.querySelectorAll(".cmd-quick").forEach((btn) => {
       btn.addEventListener("click", () => sendStm32Command(btn.dataset.cmd, false));
     });

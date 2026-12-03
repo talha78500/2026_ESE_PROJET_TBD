@@ -34,54 +34,61 @@ bool power_init(I2C_HandleTypeDef *hi2c)
     return true;
 }
 
-bool power_enable_5v_boost(void)
+bool power_enable_5v_boost_lim(uint8_t lim_code)
 {
     if (s_info.state == POWER_STATE_UNINIT) {
         return false;
     }
 
-    // 1. Désactiver le Watchdog (pour éviter le reset automatique au bout de 40s)
+    if (lim_code > 0x06U) {
+        lim_code = 0x06U;
+    }
+
+    // 1. Desactiver le Watchdog (evite le reset automatique au bout de 40s)
     if (!bq25896_set_watchdog(&s_charger, BQ25896_WDT_DISABLED)) {
         return false;
     }
 
-    // 2. Désactiver la surveillance thermique du Boost (évite l'arrêt sur TS Fault si alim labo / pas de CTN)
-//    if (!bq25896_disable_boost_thermal_protection(&s_charger)) {
-//        return false;
-//    }
+    // 2. Desactiver la protection thermique Boost (evite coupure TS sur pics)
+    (void)bq25896_disable_boost_thermal_protection(&s_charger);
 
-    // 3. Régler la tension de sortie Boost à 4.998V (~5.0V)
-    if (!bq25896_set_boost_voltage(&s_charger, 4998)) {
+    // 3. Reinitialiser proprement OTG avant de changer la frequence/limite (acquitte BOOST_FAULT)
+    (void)bq25896_enable_charge(&s_charger, false);
+    (void)bq25896_enable_boost(&s_charger, false);
+    HAL_Delay(10);
+
+    // 4. Forcer BOOST_FREQ = 0 (1.5 MHz, adapte a L1 = 1 uH) tant qu'OTG est coupe
+    (void)bq25896_update_bits(&s_charger, BQ25896_REG_ADC_CFG, (uint8_t)(1U << 5U), 0U);
+
+    // 5. Regler la tension de sortie Boost a ~5.12V (compense chute RBFET / cables, spec X2 4.8..5.2V)
+    if (!bq25896_set_boost_voltage(&s_charger, 5126)) {
         return false;
     }
 
-    // 4. Régler la limite de courant Boost (code 2 = 1.2A, bien adapté à l'alim labo 1A-2A)
-    if (!bq25896_set_boost_current_limit(&s_charger, 0x02)) {
+    // 6. Regler la limite de courant Boost (code 0..6 -> 0.5A..2.15A, defaut 6 = 2.15A pour LiDAR + servos)
+    if (!bq25896_set_boost_current_limit(&s_charger, lim_code)) {
         return false;
     }
 
-    // 5. Désactiver la charge de batterie
-    if (!bq25896_enable_charge(&s_charger, false)) {
-        return false;
-    }
-
-    // 6. Activer le Boost OTG
+    // 7. Activer le Boost OTG
     if (!bq25896_enable_boost(&s_charger, true)) {
         return false;
     }
 
-    // 7. Activer l'ADC interne en conversion continue pour pouvoir monitorer tensions et courants
+    // 8. Activer l'ADC interne en conversion continue pour monitorer tensions et courants
     bq25896_enable_adc(&s_charger, true);
 
     s_info.state = POWER_STATE_BOOST_5V_ACTIVE;
 
-    // Délai matériel recommandé de 30-50 ms pour le démarrage de l'oscillateur Boost
     HAL_Delay(50);
-
-    // Première lecture de statut
     power_update();
 
     return true;
+}
+
+bool power_enable_5v_boost(void)
+{
+    return power_enable_5v_boost_lim(0x06U);
 }
 
 bool power_enable_charge(uint16_t ichg_ma, uint16_t iinlim_ma)
@@ -173,6 +180,8 @@ void power_update(void)
 
         if (faults.boost_fault || faults.bat_ovp_fault) {
             s_info.state = POWER_STATE_FAULT;
+        } else if (s_info.state == POWER_STATE_FAULT) {
+            s_info.state = s_info.is_5v_active ? POWER_STATE_BOOST_5V_ACTIVE : POWER_STATE_STANDBY;
         }
     }
 
@@ -259,7 +268,8 @@ void power_print_diagnostics(void)
 
     printf("Tension Alim/BAT  : %u mV\r\n", s_info.vbat_mv);
     printf("Tension SYS       : %u mV\r\n", s_info.vsys_mv);
-    printf("Tension VBUS      : %u mV\r\n", s_info.vbus_mv);
+    printf("Tension VBUS      : %u mV%s\r\n", s_info.vbus_mv,
+           (s_info.vbus_mv <= 2600U) ? " (< 2.6V / coupe)" : "");
 
     if (s_info.has_fault) {
         printf("\r\n[ALERTE] Fautes detectees (0x%02X) :\r\n", s_info.last_fault_raw);
