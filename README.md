@@ -38,8 +38,8 @@ Le PCB ne donnant pas accès aux broches `NRST` et `BOOT0` de la STM32G431RBT6 d
 
 | Signal | STM32G431RBT6 (`USART3`) | nRF52840 `nice!nano` (`uart0`) | Paramètres |
 | :--- | :--- | :--- | :--- |
-| TX → RX | `PC10` (`USART3_TX`) | `P0.08` (`UART_RX`, pull-up) | `115200` bauds (`8N1`) → `1 Mbps` en OTA |
-| RX ← TX | `PC11` (`USART3_RX`) | `P0.06` (`UART_TX`) | Sans contrôle de flux |
+| TX → RX | `PC10` (`USART3_TX`) | `P0.06` (`UART_RX`, pull-up) | `115200` bauds (`8N1`) → `1 Mbps` en OTA |
+| RX ← TX | `PC11` (`USART3_RX`) | `P0.08` (`UART_TX`) | Sans contrôle de flux |
 
 Le nRF52840 ne disposant pas de contrôleur Wi-Fi intégré, la réception sans fil des firmwares depuis le PC s'effectue en **Bluetooth Low Energy (BLE)** via une interface Web Bluetooth locale unique permettant de sélectionner la cible (**STM32G431** ou **nRF52840**) :
 
@@ -135,7 +135,7 @@ Lors des premiers essais (`~40 s` pour `72,6 Ko` : `28,25 s` en BLE + `~11–12 
 - `bsp/uart_console.h`, `bsp/uart_console.c`, `app/shell.c` : routage des callbacks HAL secondaires vers `ota.c`, buffer secondaire `USART3` (`uart_console_push_byte()`) et commandes shell `ota`, `motor`, `cruise`, `trim`, `bias`, `odom`, `pid`, `servo`, `lidar`, `charge` et `boost`.
 
 #### Côté nRF52840 Zephyr (`Informatics/nrf52840/`)
-- `app.overlay` : configuration Devicetree de `&uart0` (`stm32-uart`) sur `P0.06`/`P0.08` et partitions Flash `slot0_partition` / `slot1_partition`.
+- `app.overlay` : configuration Devicetree de `&uart0` (`stm32-uart`) avec `UART_TX = P0.08` / `UART_RX = P0.06` et partitions Flash `slot0_partition` / `slot1_partition`.
 - `prj.conf` & `CMakeLists.txt` : UART TX EasyDMA `528` o, `ring_buf` RX, logs USB CDC ACM, pile `3072` o, BLE SoftDevice haut débit (MTU `498`, PHY 2M, DLE `251`, `ACL_RX=16`, `SDC_RX=6`, intervalle `7,5–10 ms` à `500 ms`), `CONFIG_BOOTLOADER_MCUBOOT`, `CONFIG_IMG_BLOCK_BUF_SIZE=4096` et `CONFIG_SOC_FLASH_NRF_PARTIAL_ERASE=y` (`3 ms`).
 - `sysbuild.conf`, `pm_static.yml`, `sysbuild/mcuboot.conf`, `sysbuild/mcuboot.overlay`, `sysbuild/CMakeLists.txt` : activation Sysbuild de MCUboot (`swap-using-move` ECDSA-P256), cartographie Flash statique 1 Mo préservant MBR et `adafruit_boot`, allègement MCUboot sans USB CDC (`30,6 Ko`), et génération automatique de l'image combinée `merged.uf2`.
 - `boards/others/nice_nano/board.yml` & `board.cmake` : extension locale déclarant le runner `uf2` pour `Partition Manager` / `west flash`.
