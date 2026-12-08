@@ -60,7 +60,7 @@ L'objectif global est de concevoir de A à Z un système embarqué mobile capabl
 
 
 <div align="center">
-  <img src="./docs/Schematic_racine" alt="Schematic racine"><br><br>
+  <img src="./docs/Schematic_racine"><br><br>
   <img src="./docs/Schematic_STM32" alt="Schematic STM32"><br><br>
   <img src="./docs/Schematic_Moteurs" alt="Schematic Moteurs"><br><br>
   <img src="./docs/Schematic_Alim" alt="Schematic Alim"><br><br>
