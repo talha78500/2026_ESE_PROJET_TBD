@@ -1,5 +1,44 @@
 # 2026_ESE_PROJET_TBD
 
+<img src="https://img.shields.io/badge/Type-Group_Project-green.svg" alt="Type">
+<img src="https://img.shields.io/badge/Year-ESE-orange.svg" alt="Year">
+<img src="https://img.shields.io/badge/Language-C,_Zephyr,_HTML%2FJS-blue.svg" alt="Language">
+<img src="https://img.shields.io/badge/License-Educational-yellow" alt="License">
+
+---
+
+## 📋 Table des matières
+
+- [Objectifs & Niveaux du challenge](#-objectifs--niveaux-du-challenge)
+- [Contraintes mécaniques & matérielles](#-contraintes-mécaniques--matérielles)
+- [Architecture générale](#-architecture-générale)
+- [Procédure de test de la carte](#procédure-de-test-de-la-carte)
+- [Mise à jour OTA (PC → BLE → nRF52840 & STM32G431)](#mise-à-jour-ota-pc--ble--nrf52840--stm32g431)
+- [Contrôle moteurs : odométrie 2D, PID différentiel et calibration `trim` via BLE](#contrôle-moteurs--odométrie-2d-pid-différentiel-et-calibration-trim-via-ble)
+
+---
+
+## 🎯 Objectifs & Niveaux du challenge
+
+L'objectif global est de concevoir de A à Z un système embarqué mobile capable de **repérer, attraper, différencier et déposer des canettes selon leur couleur**, tout en évoluant sur une table non bordée (potentiellement avec d'autres robots et des obstacles extérieurs).
+
+* **Niveau 0 — Déplacement & survie :** le robot se déplace et ne chute pas de la table.
+* **Niveau 1 — Détection & approche :** le robot détecte une canette, se dirige vers elle et identifie sa couleur.
+* **Niveau 2 — Tri, dépose & multi-robots :** le robot ramène la canette dans la zone associée à sa couleur et cohabite avec d'autres robots sur la table.
+* **Niveau 3 — Localisation robuste :** le robot n'est pas perturbé par les obstacles hors de la table et sait se localiser.
+* **Objectifs secondaires / challenges :** gestion fine de l'énergie (`BQ25896`, sobriété), fusion de données (IMU, odométrie, LiDAR), rapidité ou optimisation du coût.
+
+---
+
+## ⚙️ Contraintes mécaniques & matérielles
+
+* **Encombrement :** diamètre cible d'environ **170 mm** *(base Onshape de référence : `7eabf90e47e8c8553dc09658`)*.
+* **Hauteur du LiDAR :** base du télémètre **YDLIDAR X2** impérativement positionnée à **90 mm du sol**.
+* **Cerveau & connectivité :**
+  * **STM32G431RBT6** (FreeRTOS) : asservissement moteurs (`TIM2`/`TIM3`, PID différentiel, odométrie RK2), pince canette (`TIM4` `PA11`/`PA12`), acquisition LiDAR (`USART1` `PC5` + PWM `TIM8_CH1` `PC6`), gestion énergie (`BQ25896`).
+  * **nRF52840 (`nice!nano`)** (Zephyr + MCUboot) : passerelle **BLE** (`Robot_STM32_OTA`), relais des logs/commandes shell et pilotage des mises à jour **OTA** sans fil.
+  * **Interface Web Bluetooth (`stm32_ble_ota.html`) :** télémétrie, carte terrain, réglages (`trim`, `bias`, `pid`, pince) et flashage OTA STM32 / nRF52840.
+
 ## Procédure de test de la carte
 
 ### Tests d'alimentation
