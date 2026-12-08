@@ -3,11 +3,12 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>OTA Robot : STM32G431 &amp; nRF52840 (BLE)</title>
+  <title>Robot Cockpit &amp; OTA (STM32G431 / nRF52840)</title>
   <style>
     :root {
       --bg: #0f172a;
       --card: #1e293b;
+      --panel-dark: #0b1222;
       --border: #334155;
       --text: #f8fafc;
       --muted: #94a3b8;
@@ -15,45 +16,102 @@
       --ok: #22c55e;
       --err: #ef4444;
       --warn: #f59e0b;
+      --target: #e879f9;
     }
     * { box-sizing: border-box; }
-    body {
+    html, body {
       margin: 0;
-      padding: 24px;
+      padding: 0;
       font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
       background: var(--bg);
       color: var(--text);
-      line-height: 1.5;
+      font-size: 13.5px;
+      line-height: 1.45;
     }
-    .container {
-      max-width: 820px;
+
+    /* Barre superieure sticky aux couleurs ota/ */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(30, 41, 59, 0.96);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 18px;
+    }
+    .topbar-inner {
+      max-width: 1400px;
       margin: 0 auto;
-      display: grid;
-      gap: 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
     }
+    .topbar h1 {
+      margin: 0 8px 0 0;
+      font-size: 1.05rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+    .view-tabs {
+      display: inline-flex;
+      gap: 4px;
+      padding: 3px;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    .view-tab {
+      background: transparent;
+      color: var(--muted);
+      padding: 5px 10px;
+      font-size: 0.8rem;
+      border-radius: 7px;
+      border: 0;
+    }
+    .view-tab.active {
+      background: rgba(56, 189, 248, 0.16);
+      color: var(--accent);
+    }
+
+    .container {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 16px 18px 28px;
+      display: grid;
+      grid-template-columns: 420px minmax(0, 1fr);
+      gap: 16px;
+      align-items: start;
+    }
+    .col {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-width: 0;
+    }
+    .full-span {
+      grid-column: 1 / -1;
+    }
+    @media (max-width: 1120px) {
+      .container { grid-template-columns: 1fr; }
+      .col-main { order: -1; }
+    }
+    .is-hidden { display: none !important; }
+
     .card {
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 12px;
-      padding: 18px 20px;
+      padding: 16px 18px;
+      min-width: 0;
     }
-    h1 { margin: 0 0 4px; font-size: 1.35rem; }
-    h2 { margin: 0 0 12px; font-size: 1.05rem; color: var(--accent); }
-    .sub { color: var(--muted); font-size: 0.9rem; }
-    .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
-    button {
-      border: 0;
-      border-radius: 8px;
-      padding: 10px 16px;
-      font-weight: 600;
-      font-size: 0.95rem;
-      cursor: pointer;
-      background: var(--accent);
-      color: #082f49;
+    h2 {
+      margin: 0 0 10px;
+      font-size: 1rem;
+      color: var(--accent);
     }
-    button:disabled { opacity: 0.45; cursor: not-allowed; }
-    button.secondary { background: #334155; color: var(--text); }
-    button.btn-sm { padding: 5px 10px; font-size: 0.8rem; }
+    .sub { color: var(--muted); font-size: 0.85rem; }
+    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
     .card-head {
       display: flex;
       justify-content: space-between;
@@ -62,14 +120,38 @@
       gap: 10px;
       margin-bottom: 10px;
     }
-    label.chk {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      font-size: 0.82rem;
-      color: var(--muted);
+
+    button {
+      border: 0;
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-weight: 600;
+      font-size: 0.88rem;
       cursor: pointer;
-      user-select: none;
+      background: var(--accent);
+      color: #082f49;
+      font-family: inherit;
+      transition: filter 0.12s, opacity 0.12s;
+    }
+    button:hover:not(:disabled) { filter: brightness(1.08); }
+    button:disabled { opacity: 0.42; cursor: not-allowed; }
+    button.secondary { background: #334155; color: var(--text); }
+    button.btn-sm { padding: 5px 10px; font-size: 0.79rem; border-radius: 7px; }
+    button.btn-open { background: #16a34a; color: #f0fdf4; }
+    button.btn-close { background: #d97706; color: #fffbeb; }
+    button.btn-estop {
+      background: var(--err);
+      color: #fff;
+      font-weight: 700;
+      padding: 8px 16px;
+      margin-left: auto;
+      letter-spacing: 0.03em;
+    }
+    button.chip {
+      padding: 4px 10px;
+      font-size: 0.76rem;
+      border-radius: 999px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     }
     .target-btn {
       background: #0f172a;
@@ -81,24 +163,268 @@
       color: var(--accent);
       border-color: var(--accent);
     }
+
     .badge {
-      padding: 4px 10px;
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 10px;
       border-radius: 999px;
-      font-size: 0.82rem;
+      font-size: 0.78rem;
       font-weight: 600;
       background: #334155;
       color: var(--muted);
+      font-variant-numeric: tabular-nums;
     }
     .badge.ok { background: rgba(34, 197, 94, 0.18); color: var(--ok); }
-    .badge.err { background: rgba(239, 68, 68, 0.18); color: var(--err); }
-    .badge.warn { background: rgba(245, 158, 11, 0.18); color: var(--warn); }
+    .badge.err { background: rgba(239, 68, 68, 0.2); color: var(--err); }
+    .badge.warn { background: rgba(245, 158, 11, 0.2); color: var(--warn); }
+
+    label.chk {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.8rem;
+      color: var(--muted);
+      cursor: pointer;
+      user-select: none;
+    }
+    .trim-box {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 11px;
+      margin-bottom: 10px;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+    .trim-box:last-child { margin-bottom: 0; }
+    .trim-input, select.trim-input {
+      width: 84px;
+      padding: 5px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #020617;
+      color: var(--text);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.83rem;
+      outline: none;
+    }
+    .trim-input:focus { border-color: var(--accent); }
+    .trim-input:disabled { opacity: 0.48; cursor: not-allowed; }
+    .servo-slider {
+      flex: 1;
+      min-width: 110px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    .servo-slider:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .warn-box {
+      display: none;
+      max-width: 1400px;
+      margin: 12px auto 0;
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid var(--warn);
+      color: #fde68a;
+      border-radius: 8px;
+      padding: 9px 12px;
+      font-size: 0.85rem;
+    }
+
+    /* Pave directionnel ZQSD */
+    .tele-grid {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 12px;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    @media (max-width: 460px) { .tele-grid { grid-template-columns: 1fr; } }
+    .pad {
+      display: grid;
+      grid-template-columns: repeat(3, 46px);
+      gap: 5px;
+      justify-content: center;
+    }
+    .pad button {
+      height: 40px;
+      padding: 0;
+      font-size: 1rem;
+      background: #0f172a;
+      color: var(--text);
+      border: 1px solid var(--border);
+      user-select: none;
+      touch-action: none;
+    }
+    .pad button:hover:not(:disabled) { border-color: var(--accent); filter: none; }
+    .pad button.on {
+      background: var(--accent);
+      color: #082f49;
+      border-color: var(--accent);
+    }
+    .pad button.pad-stop {
+      background: rgba(239, 68, 68, 0.16);
+      color: var(--err);
+      border-color: rgba(239, 68, 68, 0.45);
+    }
+
+    /* Carte 3m x 2m & KPI */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    @media (max-width: 640px) { .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .kpi {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 10px;
+    }
+    .kpi .k { display: block; font-size: 0.72rem; color: var(--muted); }
+    .kpi .v {
+      font-size: 1.08rem;
+      font-weight: 700;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .lidar-layout {
+      display: grid;
+      grid-template-columns: minmax(300px, 640px) minmax(240px, 1fr);
+      gap: 14px;
+      align-items: start;
+    }
+    @media (max-width: 960px) { .lidar-layout { grid-template-columns: 1fr; } }
+    .lidar-canvas-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 3 / 2;
+      background: #020617;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    #lidarCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: crosshair;
+    }
+    .lidar-stats {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .lidar-stat {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 9px;
+      font-size: 0.8rem;
+    }
+    .lidar-stat .k { color: var(--muted); font-size: 0.72rem; display: block; }
+    .lidar-stat .v {
+      color: var(--text);
+      font-weight: 600;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      word-break: break-word;
+    }
+    .legend {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-size: 0.76rem;
+      color: var(--muted);
+      margin-top: 8px;
+    }
+    .legend i {
+      display: inline-block;
+      width: 10px;
+      height: 4px;
+      vertical-align: middle;
+      margin-right: 4px;
+      border-radius: 2px;
+    }
+
+    .chart-wrap {
+      width: 100%;
+      height: 136px;
+      background: #020617;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    #chartCanvas { width: 100%; height: 100%; display: block; }
+
+    /* Console & Logs */
+    pre {
+      margin: 0;
+      padding: 10px 12px;
+      background: #020617;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      height: 165px;
+      overflow: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.8rem;
+      color: #cbd5e1;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    pre.stm-console { height: 240px; }
+    pre.stm-console:empty::before {
+      content: "En attente de logs robot (BLE USART3 / Simulation)...";
+      color: var(--muted);
+    }
+    .c-ok  { color: #86efac; }
+    .c-tx  { color: #38bdf8; }
+    .c-err { color: #f87171; }
+    .c-sys { color: #fbbf24; }
+
+    .cmd-chips {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .cmd-bar { display: flex; gap: 8px; margin-top: 8px; }
+    .cmd-input {
+      flex: 1;
+      min-width: 0;
+      padding: 8px 11px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #020617;
+      color: var(--text);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.85rem;
+      outline: none;
+    }
+    .cmd-input:focus { border-color: var(--accent); }
+    .cmd-input:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* OTA Dropzone & Grid */
+    .ota-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+    @media (max-width: 900px) { .ota-grid { grid-template-columns: 1fr; } }
     .dropzone {
       border: 2px dashed var(--border);
       border-radius: 10px;
-      padding: 26px 16px;
+      padding: 20px 14px;
       text-align: center;
       cursor: pointer;
       transition: border-color 0.15s, background 0.15s;
+      background: #0f172a;
     }
     .dropzone.drag {
       border-color: var(--accent);
@@ -108,220 +434,489 @@
     .progress-label {
       display: flex;
       justify-content: space-between;
-      font-size: 0.85rem;
+      font-size: 0.82rem;
       color: var(--muted);
       margin-bottom: 4px;
     }
-    progress { width: 100%; height: 12px; accent-color: var(--accent); }
-    pre {
-      margin: 0;
-      padding: 12px;
-      background: #020617;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      height: 185px;
-      overflow: auto;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 0.82rem;
-      color: #cbd5e1;
-      white-space: pre-wrap;
-      word-break: break-word;
-    }
-    pre.stm-console {
-      height: 250px;
-      color: #86efac;
-    }
-    pre.stm-console:empty::before {
-      content: "En attente de logs STM32 (USART3 -> BLE)...";
-      color: var(--muted);
-    }
-    .cmd-chips {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 6px;
-      margin-top: 10px;
-    }
-    button.chip {
-      padding: 4px 10px;
-      font-size: 0.78rem;
-      border-radius: 999px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    }
-    .cmd-bar {
-      display: flex;
-      gap: 8px;
-      margin-top: 8px;
-    }
-    .cmd-input {
-      flex: 1;
-      min-width: 0;
-      padding: 9px 12px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      background: #020617;
-      color: var(--text);
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 0.88rem;
-      outline: none;
-    }
-    .cmd-input:focus { border-color: var(--accent); }
-    .cmd-input:disabled { opacity: 0.5; cursor: not-allowed; }
-    .trim-box {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 8px;
-      padding: 10px 12px;
-      margin-bottom: 10px;
-      background: #0f172a;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-    }
-    .trim-input {
-      width: 92px;
-      padding: 6px 8px;
-      border-radius: 6px;
-      border: 1px solid var(--border);
-      background: #020617;
-      color: var(--text);
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 0.85rem;
-    }
-    .warn-box {
-      display: none;
-      background: rgba(245, 158, 11, 0.12);
-      border: 1px solid var(--warn);
-      color: #fde68a;
-      border-radius: 8px;
-      padding: 10px 12px;
-      font-size: 0.88rem;
-    }
-    code { color: #bae6fd; }
+    progress { width: 100%; height: 11px; accent-color: var(--accent); }
+    details summary { cursor: pointer; color: var(--muted); font-size: 0.82rem; }
+    .steps { margin: 6px 0 0; padding-left: 18px; color: var(--muted); font-size: 0.81rem; }
+    .steps li { margin: 3px 0; }
+    code { color: #bae6fd; background: rgba(15, 23, 42, 0.8); padding: 1px 4px; border-radius: 4px; font-size: 0.82em; }
   </style>
 </head>
 <body>
-  <div class="container">
-    <div class="card">
-      <h1>Mise a jour OTA Robot (BLE) : STM32G431 &amp; nRF52840</h1>
-      <div class="sub">Envoi sans fil en Bluetooth Low Energy vers <code>Robot_STM32_OTA</code> pour reprogrammer la STM32 ou la puce Nordic.</div>
-      <div id="btWarn" class="warn-box" style="margin-top:12px;">
-        Web Bluetooth indisponible dans ce contexte. Ouvrez cette page via <strong>Chrome ou Edge</strong> sur
-        <code>http://127.0.0.1:8090/stm32_ble_ota.html</code> (lancez <code>start_ble_ota_ui.bat</code>).
+  <header class="topbar">
+    <div class="topbar-inner">
+      <h1>Robot Cockpit &amp; OTA</h1>
+      <button id="btnBle" type="button" title="Connexion sans fil au nRF52840 (Robot_STM32_OTA : Pilotage + LiDAR + OTA)">Bluetooth (BLE)</button>
+      <button id="btnSim" class="secondary" type="button" title="Simulation locale sur terrain 3 m x 2 m sans materiel">Simulation</button>
+      <button id="btnDisconnect" class="secondary" type="button" disabled>Deconnecter</button>
+      <span id="connBadge" class="badge">Deconnecte</span>
+      <span id="battBadge" class="badge" title="Mis a jour sur commande 'battery'">Bat : --</span>
+
+      <label class="sub" for="pollRate" style="font-size:0.8rem;" title="Interroge 'odom' en Simulation ou lorsque le flux binaire BLE ne suffit pas">
+        Télémétrie
+        <select id="pollRate" class="trim-input" style="width:auto; padding:4px 7px;">
+          <option value="0">Off</option>
+          <option value="1000" selected>1 Hz</option>
+          <option value="500">2 Hz</option>
+          <option value="200">5 Hz</option>
+        </select>
+      </label>
+
+      <div class="view-tabs" role="tablist">
+        <button class="view-tab active" type="button" data-view="all">Tout</button>
+        <button class="view-tab" type="button" data-view="drive">Pilotage &amp; Carte</button>
+        <button class="view-tab" type="button" data-view="tune">Reglages &amp; Pince</button>
+        <button class="view-tab" type="button" data-view="ota">OTA BLE</button>
       </div>
+
+      <button id="btnEstop" class="btn-estop" type="button" title="Raccourci clavier : Espace">STOP</button>
     </div>
 
-    <div class="card">
-      <h2>1. Connexion BLE</h2>
-      <div class="row">
-        <button id="btnConnect">Connecter au nRF52840</button>
-        <button id="btnDisconnect" class="secondary" disabled>Deconnecter</button>
-        <span id="connBadge" class="badge">Deconnecte</span>
-      </div>
+    <div id="btWarn" class="warn-box">
+      Web Bluetooth indisponible dans ce contexte. Utilisez <strong>Chrome ou Edge</strong> sur
+      <code>http://127.0.0.1:8090/stm32_ble_ota.html</code> (lancez <code>start_ble_ota_ui.bat</code>), ou utilisez <strong>Simulation</strong>.
     </div>
+  </header>
 
-    <div class="card">
-      <h2>2. Cible &amp; Firmware (.bin)</h2>
-      <div class="row" style="margin-bottom:12px;">
-        <button id="btnTargetStm" class="target-btn active" type="button">Cible : STM32G431 (Informatics.bin)</button>
-        <button id="btnTargetNrf" class="target-btn" type="button">Cible : nRF52840 (zephyr.signed.bin)</button>
-      </div>
-      <div id="targetHint" class="sub" style="margin-bottom:10px;">
-        Mode <strong>STM32G431</strong> : attendez <code>Informatics.bin</code> (application compilee pour <code>0x08004000</code>).
-      </div>
-      <div id="dropzone" class="dropzone">
-        Glissez-deposez <strong id="dropExpected">Informatics.bin</strong> ici, ou cliquez pour selectionner un fichier
-        <input id="fileInput" type="file" accept=".bin" hidden />
-      </div>
-      <div id="fileInfo" class="sub" style="margin-top:10px;">Aucun fichier charge.</div>
-    </div>
-
-    <div class="card">
-      <h2>3. Transfert et Flashage</h2>
-      <div class="row">
-        <button id="btnFlash" disabled>Flasher la STM32</button>
-        <span id="otaBadge" class="badge">En attente</span>
-      </div>
-
-      <div class="progress-wrap">
-        <div class="progress-label">
-          <span id="bleStageLabel">Envoi BLE PC &rarr; nRF52840</span>
-          <span id="blePctLabel">0%</span>
+  <main class="container">
+    <!-- ============ COLONNE GAUCHE : PILOTAGE + PINCE + CORRECTEURS ============ -->
+    <div class="col" id="colLeft">
+      <section class="card sec-drive">
+        <div class="card-head">
+          <h2 style="margin:0;">1. Conduite &amp; Deplacements</h2>
+          <span class="sub" style="font-size:0.78rem;">ZQSD / Fleches · Espace=STOP</span>
         </div>
-        <progress id="bleProg" max="100" value="0"></progress>
-      </div>
 
-      <div class="progress-wrap">
-        <div class="progress-label">
-          <span id="stage2Label">Programmation UART nRF52840 &rarr; STM32</span>
-          <span id="stmPctLabel">0%</span>
+        <div class="tele-grid">
+          <div class="pad">
+            <span></span><button type="button" data-k="f" title="Avant (Z / W / Haut)">&#9650;</button><span></span>
+            <button type="button" data-k="l" title="Gauche (Q / A / Gauche)">&#9664;</button>
+            <button type="button" data-k="s" class="pad-stop" title="Arret immediat (Espace)">&#9632;</button>
+            <button type="button" data-k="r" title="Droite (D / Droite)">&#9654;</button>
+            <span></span><button type="button" data-k="b" title="Arriere (S / Bas)">&#9660;</button><span></span>
+          </div>
+          <div>
+            <div class="row" style="margin-bottom:6px;">
+              <span class="sub">Vitesse :</span>
+              <input id="teleSpeed" class="servo-slider" type="range" min="0" max="1000" step="10" value="650" />
+              <span id="teleSpeedBadge" class="badge">650</span>
+            </div>
+            <div class="row">
+              <span class="sub">Mode :</span>
+              <select id="teleMode" class="trim-input" style="flex:1; width:auto;">
+                <option value="pid">Ligne droite PID (cruise)</option>
+                <option value="open">Boucle ouverte + trim (motor all)</option>
+              </select>
+            </div>
+          </div>
         </div>
-        <progress id="stmProg" max="100" value="0"></progress>
-      </div>
+
+        <div class="trim-box">
+          <span class="sub" style="color:var(--text);"><strong>Avancer :</strong></span>
+          <input id="mvDist" class="trim-input" type="number" step="50" value="500" style="width:74px;" />
+          <span class="sub">mm</span>
+          <button id="btnMove" class="btn-sm link-act" type="button" disabled>move</button>
+
+          <span class="sub" style="color:var(--text); margin-left:4px;"><strong>Tourner :</strong></span>
+          <input id="tnAng" class="trim-input" type="number" step="15" value="90" style="width:64px;" />
+          <span class="sub">&deg;</span>
+          <button id="btnTurn" class="btn-sm link-act" type="button" disabled>turn</button>
+
+          <span class="sub" style="margin-left:4px;">Vit :</span>
+          <input id="mvSpeed" class="trim-input" type="number" min="1" max="1000" step="50" value="500" style="width:64px;" />
+        </div>
+
+        <details>
+          <summary>Roues M1 (droite) / M2 (gauche) une par une + vitesses</summary>
+          <div class="trim-box" style="margin-top:8px;">
+            <div class="row" style="width:100%;">
+              <span class="sub" style="width:76px;">M1 (droite)</span>
+              <input id="m1Slider" class="servo-slider" type="range" min="-1000" max="1000" step="10" value="0" />
+              <span id="m1ValBadge" class="badge" style="min-width:48px; justify-content:center;">0</span>
+            </div>
+            <div class="row" style="width:100%;">
+              <span class="sub" style="width:76px;">M2 (gauche)</span>
+              <input id="m2Slider" class="servo-slider" type="range" min="-1000" max="1000" step="10" value="0" />
+              <span id="m2ValBadge" class="badge" style="min-width:48px; justify-content:center;">0</span>
+            </div>
+            <div class="row" style="width:100%; margin-top:4px;">
+              <button id="btnWheelsSend" class="btn-sm link-act" type="button" disabled>Envoyer M1/M2</button>
+              <button id="btnWheelsZero" class="secondary btn-sm link-act" type="button" disabled>Zero + stop</button>
+              <label class="chk"><input id="chkWheelsLive" type="checkbox" /> En direct</label>
+              <button id="btnStatus" class="secondary btn-sm link-act" type="button" disabled>Lire vitesses</button>
+            </div>
+            <div class="lidar-stats" style="width:100%; margin-top:4px;">
+              <div class="lidar-stat"><span class="k">Moteur 1 (droite)</span><span id="m1Info" class="v">--</span></div>
+              <div class="lidar-stat"><span class="k">Moteur 2 (gauche)</span><span id="m2Info" class="v">--</span></div>
+            </div>
+            <div class="sub" style="font-size:0.76rem;">Driver : <strong id="drvInfo">--</strong> (valeurs brutes, sans inversion M2 ni trim)</div>
+          </div>
+        </details>
+      </section>
+
+      <section class="card sec-tune">
+        <div class="card-head">
+          <div class="row" style="gap:8px;">
+            <h2 style="margin:0;">2. Pince Canette (PA11 / PA12)</h2>
+            <span id="gripBadge" class="badge">Pince : RELACHEE</span>
+          </div>
+          <div class="row" style="gap:6px;">
+            <select id="gripMaskSelect" class="trim-input servo-act" style="width:auto;" disabled>
+              <option value="all" selected>S1 + S2</option>
+              <option value="1">Servo 1</option>
+              <option value="2">Servo 2</option>
+            </select>
+            <button id="btnGripStatus" class="secondary btn-sm servo-act" type="button" disabled>Sync</button>
+          </div>
+        </div>
+
+        <div class="row" style="margin-bottom:10px;">
+          <button id="btnGripOpen" class="btn-open servo-act" type="button" disabled>Ouvrir</button>
+          <button id="btnGripClose" class="btn-close servo-act" type="button" disabled>Fermer</button>
+          <button id="btnGripOff" class="secondary servo-act" type="button" disabled>Relacher (off)</button>
+        </div>
+
+        <div class="trim-box">
+          <select id="servoSel" class="trim-input servo-inp" style="width:auto;" disabled>
+            <option value="1" selected>S1 (PA11)</option>
+            <option value="2">S2 (PA12)</option>
+          </select>
+          <span id="servoCurBadge" class="badge">40&deg; (RELACHE)</span>
+          <button id="btnServoMinus" class="secondary btn-sm servo-act" type="button" disabled>-5&deg;</button>
+          <input id="servoSlider" class="servo-slider servo-inp" type="range" min="0" max="180" step="1" value="40" disabled />
+          <input id="servoAngleInput" class="trim-input servo-inp" type="number" min="0" max="180" step="1" value="40" style="width:58px;" disabled />
+          <button id="btnServoPlus" class="secondary btn-sm servo-act" type="button" disabled>+5&deg;</button>
+          <button id="btnServoGo" class="btn-sm servo-act" type="button" disabled>Aller</button>
+        </div>
+
+        <div class="trim-box">
+          <span class="sub" style="color:var(--text);"><strong>Ouv :</strong></span>
+          <input id="servoOpenInput" class="trim-input servo-inp" type="number" min="0" max="180" step="1" value="40" style="width:56px;" disabled />
+          <button id="btnServoTestOpen" class="secondary btn-sm servo-act" type="button" disabled>Test</button>
+          <button id="btnServoSetOpen" class="secondary btn-sm servo-act" type="button" disabled>Actuel</button>
+
+          <span class="sub" style="color:var(--text);"><strong>Ferm :</strong></span>
+          <input id="servoCloseInput" class="trim-input servo-inp" type="number" min="0" max="180" step="1" value="120" style="width:56px;" disabled />
+          <button id="btnServoTestClose" class="secondary btn-sm servo-act" type="button" disabled>Test</button>
+          <button id="btnServoSetClose" class="secondary btn-sm servo-act" type="button" disabled>Actuel</button>
+
+          <button id="btnServoSaveCfg" class="btn-sm servo-act" type="button" disabled>Sauver Ouv/Ferm</button>
+        </div>
+      </section>
+
+      <section class="card sec-tune">
+        <div class="card-head">
+          <h2 style="margin:0;">3. Correcteurs &amp; Calibrage Trajectoire</h2>
+          <button id="btnReadCfg" class="secondary btn-sm link-act" type="button" disabled>Relire</button>
+        </div>
+
+        <div class="trim-box">
+          <span class="sub" style="color:var(--text); min-width:86px;"><strong>Trim M1/M2 :</strong></span>
+          <button id="btnTrimMinus" class="secondary btn-sm trim-act" type="button" disabled>-10</button>
+          <input id="trimInput" class="trim-input trim-inp" type="number" min="-500" max="500" step="5" value="-160" disabled />
+          <button id="btnTrimPlus" class="secondary btn-sm trim-act" type="button" disabled>+10</button>
+          <button id="btnApplyTrim" class="btn-sm trim-act" type="button" disabled>Appliquer</button>
+          <button id="btnResetTrim" class="secondary btn-sm trim-act" type="button" disabled>0</button>
+          <span id="trimBadge" class="badge">Trim : -160</span>
+        </div>
+
+        <div class="trim-box">
+          <span class="sub" style="color:var(--text); min-width:86px;"><strong>Biais roues :</strong></span>
+          <button id="btnBiasMinus" class="secondary btn-sm trim-act" type="button" disabled>-1</button>
+          <input id="biasInput" class="trim-input trim-inp" type="number" min="-200" max="200" step="0.5" value="-4.4" disabled />
+          <button id="btnBiasPlus" class="secondary btn-sm trim-act" type="button" disabled>+1</button>
+          <button id="btnApplyBias" class="btn-sm trim-act" type="button" disabled>Appliquer</button>
+          <button id="btnResetBias" class="secondary btn-sm trim-act" type="button" disabled>0</button>
+          <span id="biasBadge" class="badge">Biais : -4.4</span>
+        </div>
+
+        <div class="trim-box">
+          <span class="sub" style="color:var(--text);"><strong>PID :</strong></span>
+          <span class="sub">Kp</span><input id="kpInput" class="trim-input trim-inp" type="number" step="0.5" value="8.00" style="width:58px;" disabled />
+          <span class="sub">Ki</span><input id="kiInput" class="trim-input trim-inp" type="number" step="1" value="25.00" style="width:58px;" disabled />
+          <span class="sub">Kd</span><input id="kdInput" class="trim-input trim-inp" type="number" step="0.05" value="0.30" style="width:58px;" disabled />
+          <button id="btnApplyPid" class="btn-sm trim-act" type="button" disabled>PID</button>
+          <button id="btnResetPid" class="secondary btn-sm trim-act" type="button" disabled>Reset</button>
+        </div>
+
+        <div class="row" style="margin-bottom:8px;">
+          <span class="sub">Suggestion trim firmware :</span>
+          <strong id="trimSugg" style="color:var(--accent);">--</strong>
+          <button id="btnApplyTrimSugg" class="secondary btn-sm" type="button" disabled>Appliquer sugg.</button>
+        </div>
+
+        <details open>
+          <summary>Assistant ligne droite (mesure m&egrave;tre ruban &rarr; biais)</summary>
+          <div class="trim-box" style="margin-top:8px;">
+            <ol class="steps" style="margin:0; width:100%;">
+              <li>Pose le robot align&eacute; le long d'une r&egrave;gle ou bordure.</li>
+              <li>
+                <button id="btnStraightRun" class="btn-sm link-act" type="button" disabled>Lancer essai</button>
+                <code>odom reset</code> + <code>move</code>
+                <input id="stLen" class="trim-input" type="number" value="2600" min="100" max="5000" style="width:66px;" /> mm &agrave;
+                <input id="stSpeed" class="trim-input" type="number" value="700" min="1" max="1000" style="width:56px;" />
+              </li>
+              <li>
+                Mesure la d&eacute;rive r&eacute;elle :
+                <input id="stDrift" class="trim-input" type="number" value="0" style="width:66px;" /> mm
+                <span class="sub">(+ = gauche, - = droite)</span>
+              </li>
+              <li>
+                <button id="btnStraightCalc" class="secondary btn-sm" type="button">Calculer</button>
+                &rarr; <strong id="stBiasResult" style="color:var(--accent);">--</strong>
+                <button id="btnStraightApply" class="btn-sm" type="button" disabled>Appliquer</button>
+              </li>
+            </ol>
+            <div class="sub" style="font-size:0.76rem; width:100%;">
+              Entraxe : <input id="stTrack" class="trim-input" type="number" value="104" style="width:56px;" /> mm
+              (&Delta;biais = 2&middot;d&eacute;rive&middot;entraxe / L&sup2; &times; 1000).
+              <span id="stSimHint"></span>
+            </div>
+          </div>
+        </details>
+      </section>
     </div>
 
-    <div class="card">
-      <h2>Journal OTA</h2>
-      <pre id="log"></pre>
+    <!-- ============ COLONNE PRINCIPALE DROITE : CARTE 3x2 + GRAPH + CONSOLE ============ -->
+    <div class="col col-main" id="colMain">
+      <section class="card sec-drive">
+        <div class="card-head">
+          <div class="row" style="gap:8px;">
+            <h2 style="margin:0;">4. Carte Terrain 3 m &times; 2 m (Odom&eacute;trie + YDLIDAR X2 + Navigation)</h2>
+            <span id="lidarBadge" class="badge">ARRETE</span>
+          </div>
+          <div class="row" style="gap:6px;">
+            <button id="btnLidarStart" class="btn-open btn-sm lidar-act" type="button" disabled>Demarrer LiDAR</button>
+            <button id="btnLidarStop" class="btn-close btn-sm lidar-act" type="button" disabled>Arreter</button>
+            <button id="btnOdomRead" class="secondary btn-sm link-act" type="button" disabled>odom</button>
+            <button id="btnOdomReset" class="secondary btn-sm link-act" type="button" disabled>Reset Odom</button>
+            <button id="btnLidarStatus" class="secondary btn-sm lidar-act" type="button" disabled>Diag LiDAR</button>
+          </div>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi"><span class="k">X (terrain)</span><span id="poseX" class="v">1.50 m</span></div>
+          <div class="kpi"><span class="k">Y (terrain)</span><span id="poseY" class="v">1.00 m</span></div>
+          <div class="kpi"><span class="k">Cap (terrain)</span><span id="poseT" class="v">90.0&deg;</span></div>
+          <div class="kpi"><span class="k">Distance parcourue</span><span id="poseD" class="v">0.00 m</span></div>
+        </div>
+
+        <div class="lidar-layout">
+          <div>
+            <div class="lidar-canvas-wrap">
+              <canvas id="lidarCanvas" width="640" height="427"></canvas>
+            </div>
+            <div class="row" style="justify-content:space-between; margin-top:6px;">
+              <div id="lidarHoverInfo" class="sub" style="font-size:0.78rem; font-family:ui-monospace, monospace;">
+                Survol : passez la souris · Clic : choisir une cible sur le terrain
+              </div>
+              <div class="row" style="gap:6px;">
+                <span id="targetInfo" class="badge">Cible : aucune</span>
+                <button id="btnGo" class="btn-sm" type="button" disabled>Aller a la cible</button>
+                <button id="btnClearTarget" class="secondary btn-sm" type="button" disabled>Effacer cible</button>
+              </div>
+            </div>
+            <div id="goStatus" class="sub" style="margin-top:4px; color:var(--accent);"></div>
+            <div class="legend">
+              <span><i style="background:#22c55e;"></i>odom&eacute;trie robot</span>
+              <span><i style="background:#f59e0b;"></i>pose r&eacute;elle (simulation)</span>
+              <span><i style="background:#e879f9;"></i>cible cliqu&eacute;e</span>
+              <span><i style="background:#f87171;"></i>&lt;35 cm</span>
+              <span><i style="background:#fbbf24;"></i>&lt;1 m</span>
+              <span><i style="background:#38bdf8;"></i>&ge;1 m</span>
+            </div>
+          </div>
+
+          <div>
+            <div class="trim-box">
+              <span class="sub" style="color:var(--text);"><strong>Affichage :</strong></span>
+              <label class="sub" for="lidarRotSelect">Capteur</label>
+              <select id="lidarRotSelect" class="trim-input" style="width:auto;">
+                <option value="0">0&deg;</option>
+                <option value="90">+90&deg;</option>
+                <option value="180" selected>180&deg;</option>
+                <option value="270">-90&deg;</option>
+              </select>
+              <label class="chk"><input id="chkLidarClipArena" type="checkbox" checked /> Zone 3&times;2m seule</label>
+              <label class="chk"><input id="chkLidarOdom" type="checkbox" checked /> Suivre odom&eacute;trie</label>
+              <label class="chk"><input id="chkLidarTrail" type="checkbox" /> R&eacute;manence</label>
+              <label class="chk"><input id="chkLidarPause" type="checkbox" /> Pause</label>
+              <button id="btnLidarClear" class="secondary btn-sm" type="button">Effacer points</button>
+            </div>
+
+            <div class="trim-box">
+              <span class="sub" style="color:var(--text);"><strong>D&eacute;part :</strong></span>
+              <select id="lidarStartPreset" class="trim-input" style="flex:1; width:auto;">
+                <option value="center_up" selected>Centre (150, 100 cm &middot; Haut)</option>
+                <option value="center_right">Centre (150, 100 cm &middot; Droite)</option>
+                <option value="edge_left">Bord gauche (20, 100 cm &middot; Droite)</option>
+                <option value="edge_bottom">Bord bas (150, 20 cm &middot; Haut)</option>
+                <option value="corner_bl">Coin bas-gauche (20, 20 cm &middot; Droite)</option>
+                <option value="corner_tl">Coin haut-gauche (20, 180 cm &middot; Droite)</option>
+                <option value="corner_br">Coin bas-droit (280, 20 cm &middot; Gauche)</option>
+                <option value="custom">Personnalise...</option>
+              </select>
+              <span class="sub">X</span><input id="lidarStartX" class="trim-input" type="number" min="0" max="300" step="5" value="150" style="width:58px;" />
+              <span class="sub">Y</span><input id="lidarStartY" class="trim-input" type="number" min="0" max="200" step="5" value="100" style="width:58px;" />
+              <span class="sub">Cap&deg;</span><input id="lidarStartCap" class="trim-input" type="number" min="-180" max="360" step="15" value="90" style="width:58px;" />
+            </div>
+
+            <div class="trim-box">
+              <span class="sub" style="color:var(--text);"><strong>Moteur LiDAR :</strong></span>
+              <select id="lidarHzSelect" class="trim-input lidar-inp" style="width:auto;" disabled>
+                <option value="4">4 Hz</option>
+                <option value="5" selected>5 Hz (recommande)</option>
+                <option value="6">6 Hz</option>
+                <option value="7">7 Hz</option>
+                <option value="8">8 Hz</option>
+              </select>
+              <button id="btnLidarSetHz" class="secondary btn-sm lidar-act" type="button" disabled>Auto Hz</button>
+              <span class="sub">PWM</span>
+              <input id="lidarPwmInput" class="trim-input lidar-inp" type="number" min="0" max="1000" step="10" value="350" style="width:66px;" disabled />
+              <button id="btnLidarSetPwm" class="secondary btn-sm lidar-act" type="button" disabled>Appliquer</button>
+            </div>
+
+            <div class="lidar-stats">
+              <div class="lidar-stat"><span class="k">Odom&eacute;trie brute STM32</span><span id="lidarStatOdomRaw" class="v">0 mm, 0 mm &middot; 0.0&deg;</span></div>
+              <div class="lidar-stat"><span class="k">Points terrain / scan</span><span id="lidarStatPts" class="v">--</span></div>
+              <div class="lidar-stat"><span class="k">Vitesse / PWM LiDAR</span><span id="lidarStatRot" class="v">--</span></div>
+              <div class="lidar-stat"><span class="k">Point le plus proche</span><span id="lidarStatMin" class="v">--</span></div>
+              <div class="lidar-stat"><span class="k">Alimentation Boost 5V</span><span id="lidarStatPwr" class="v">--</span></div>
+              <div class="lidar-stat"><span class="k">Paquets OK/Rej &middot; UART</span><span id="lidarStatPkts" class="v">--</span></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card sec-drive sec-tune">
+        <div class="card-head">
+          <h2 style="margin:0;">5. Courbe Temps R&eacute;el (Cap &middot; &Eacute;cart M1&minus;M2 &middot; D&eacute;rive Y)</h2>
+          <button id="btnClearChart" class="secondary btn-sm" type="button">Vider courbe</button>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="chartCanvas"></canvas>
+        </div>
+        <div class="legend">
+          <span><i style="background:#38bdf8;"></i>Cap odom (&deg;)</span>
+          <span><i style="background:#f59e0b;"></i>&Eacute;cart M1 &minus; M2 (ticks)</span>
+          <span><i style="background:#22c55e;"></i>Y odom (mm)</span>
+        </div>
+      </section>
+
+      <section class="card sec-drive sec-tune">
+        <div class="card-head">
+          <div class="row" style="gap:8px;">
+            <h2 style="margin:0;">6. Console Robot (BLE USART3 / Simulation)</h2>
+            <span id="stmLogCount" class="badge">0 lignes</span>
+          </div>
+          <div class="row" style="gap:8px;">
+            <label class="chk"><input id="chkStmTime" type="checkbox" checked /> Horodatage</label>
+            <label class="chk"><input id="chkStmScroll" type="checkbox" checked /> Auto-scroll</label>
+            <label class="chk"><input id="chkHideTlm" type="checkbox" checked /> Masquer poll auto</label>
+            <button id="btnCopyStmLog" class="secondary btn-sm" type="button">Copier</button>
+            <button id="btnClearStmLog" class="secondary btn-sm" type="button">Effacer</button>
+          </div>
+        </div>
+
+        <pre id="stmLog" class="stm-console"></pre>
+
+        <div class="cmd-chips">
+          <span class="sub" style="font-size:0.78rem;">Raccourcis :</span>
+          <button type="button" class="secondary chip cmd-quick" data-cmd="help" disabled>help</button>
+          <button type="button" class="secondary chip cmd-quick" data-cmd="status" disabled>status</button>
+          <button type="button" class="secondary chip cmd-quick" data-cmd="odom" disabled>odom</button>
+          <button type="button" class="secondary chip cmd-quick" data-cmd="odom reset" disabled>odom reset</button>
+          <button type="button" class="secondary chip cmd-quick" data-cmd="motor all 300" disabled>motor all 300</button>
+          <button type="button" class="secondary chip cmd-quick" data-cmd="cruise 500" disabled>cruise 500</button>
+          <button type="button" class="secondary chip cmd-quick" data-cmd="power" disabled>power</button>
+          <button type="button" class="secondary chip cmd-quick" data-cmd="battery" disabled>battery</button>
+          <button type="button" class="secondary chip cmd-quick" data-cmd="charge" disabled>charge</button>
+          <button type="button" class="secondary chip cmd-quick" data-cmd="charge off" disabled>charge off</button>
+          <button type="button" class="secondary chip cmd-quick" data-cmd="boost" disabled>boost</button>
+          <button type="button" class="secondary chip cmd-quick" data-cmd="lidar start" disabled>lidar start</button>
+          <button type="button" class="secondary chip cmd-quick" data-cmd="lidar stop" disabled>lidar stop</button>
+          <button type="button" class="secondary chip cmd-quick" data-cmd="stop" disabled>stop</button>
+        </div>
+
+        <form id="stmCmdForm" class="cmd-bar">
+          <input id="stmCmdInput" class="cmd-input" type="text" maxlength="120"
+                 placeholder="Commande shell STM32 (ex: help, move 1000 700, turn 90, bias -4.4, stop)..." disabled />
+          <button id="btnSendCmd" type="submit" disabled>Envoyer</button>
+        </form>
+      </section>
     </div>
 
-    <div class="card">
+    <!-- ============ PLEINE LARGEUR : SYSTEME OTA BLE COMPLET ============ -->
+    <section class="card full-span sec-ota" id="secOta">
       <div class="card-head">
         <div class="row" style="gap:8px;">
-          <h2 style="margin:0;">Console STM32 (USART3 en direct)</h2>
-          <span id="stmLogCount" class="badge">0 lignes</span>
+          <h2 style="margin:0;">7. Mise &agrave; jour OTA sans fil BLE (STM32G431 &amp; nRF52840)</h2>
+          <span id="otaBadge" class="badge">En attente</span>
         </div>
-        <div class="row" style="gap:8px;">
-          <label class="chk"><input id="chkStmTime" type="checkbox" checked /> Horodatage</label>
-          <label class="chk"><input id="chkStmScroll" type="checkbox" checked /> Auto-scroll</label>
-          <button id="btnCopyStmLog" class="secondary btn-sm" type="button">Copier</button>
-          <button id="btnClearStmLog" class="secondary btn-sm" type="button">Effacer</button>
+        <span class="sub">Requiert une connexion <strong>Bluetooth (BLE)</strong> active sur <code>Robot_STM32_OTA</code></span>
+      </div>
+
+      <div class="ota-grid">
+        <div>
+          <div class="row" style="margin-bottom:10px;">
+            <button id="btnTargetStm" class="target-btn active" type="button">Cible : STM32G431 (Informatics.bin)</button>
+            <button id="btnTargetNrf" class="target-btn" type="button">Cible : nRF52840 (zephyr.signed.bin)</button>
+          </div>
+          <div id="targetHint" class="sub" style="margin-bottom:10px;">
+            Mode <strong>STM32G431</strong> : fichier attendu <code>Informatics.bin</code> (compile pour <code>0x08004000</code>).
+          </div>
+          <div id="dropzone" class="dropzone">
+            Glissez-deposez <strong id="dropExpected">Informatics.bin</strong> ici, ou cliquez pour selectionner un fichier
+            <input id="fileInput" type="file" accept=".bin" hidden />
+          </div>
+          <div id="fileInfo" class="sub" style="margin-top:8px;">Aucun fichier charge.</div>
+          <div class="row" style="margin-top:10px;">
+            <button id="btnFlash" disabled>Flasher la STM32</button>
+          </div>
+        </div>
+
+        <div>
+          <div class="progress-wrap" style="margin-top:0;">
+            <div class="progress-label">
+              <span id="bleStageLabel">Envoi BLE PC &rarr; nRF52840 (RAM)</span>
+              <span id="blePctLabel">0%</span>
+            </div>
+            <progress id="bleProg" max="100" value="0"></progress>
+          </div>
+          <div class="progress-wrap" style="margin-bottom:10px;">
+            <div class="progress-label">
+              <span id="stage2Label">Programmation UART nRF52840 &rarr; STM32</span>
+              <span id="stmPctLabel">0%</span>
+            </div>
+            <progress id="stmProg" max="100" value="0"></progress>
+          </div>
+          <div class="sub" style="margin-bottom:4px;">Journal OTA</div>
+          <pre id="otaLog"></pre>
         </div>
       </div>
-      <div class="trim-box">
-        <span class="sub" style="font-size:0.84rem; color:var(--text);"><strong>Trim M1/M2 :</strong></span>
-        <button id="btnTrimMinus" class="secondary btn-sm" type="button" disabled>-10</button>
-        <input id="trimInput" class="trim-input" type="number" min="-500" max="500" step="5" value="-135" disabled />
-        <button id="btnTrimPlus" class="secondary btn-sm" type="button" disabled>+10</button>
-        <button id="btnApplyTrim" class="btn-sm" type="button" disabled>Appliquer trim</button>
-        <button id="btnResetTrim" class="secondary btn-sm" type="button" disabled>0</button>
-        <span id="trimBadge" class="badge">Trim : -135</span>
-      </div>
-      <div class="trim-box">
-        <span class="sub" style="font-size:0.84rem; color:var(--text);"><strong>Biais roues (G/D) :</strong></span>
-        <button id="btnBiasMinus" class="secondary btn-sm" type="button" disabled>-1</button>
-        <input id="biasInput" class="trim-input" type="number" min="-200" max="200" step="0.5" value="5.1" disabled />
-        <button id="btnBiasPlus" class="secondary btn-sm" type="button" disabled>+1</button>
-        <button id="btnApplyBias" class="btn-sm" type="button" disabled>Appliquer biais</button>
-        <button id="btnResetBias" class="secondary btn-sm" type="button" disabled>0</button>
-        <span id="biasBadge" class="badge">Biais : +5.1</span>
-        <span class="sub" style="font-size:0.78rem;">(+ corrige derive gauche)</span>
-      </div>
-      <pre id="stmLog" class="stm-console"></pre>
-      <div class="cmd-chips">
-        <span class="sub" style="font-size:0.8rem;">Raccourcis :</span>
-        <button type="button" class="secondary chip cmd-quick" data-cmd="help" disabled>help</button>
-        <button type="button" class="secondary chip cmd-quick" data-cmd="status" disabled>status</button>
-        <button type="button" class="secondary chip cmd-quick" data-cmd="odom" disabled>odom</button>
-        <button type="button" class="secondary chip cmd-quick" data-cmd="odom reset" disabled>odom reset</button>
-        <button type="button" class="secondary chip cmd-quick" data-cmd="motor all 300" disabled>motor all 300</button>
-        <button type="button" class="secondary chip cmd-quick" data-cmd="cruise 300" disabled>cruise 300</button>
-        <button type="button" class="secondary chip cmd-quick" data-cmd="power" disabled>power</button>
-        <button type="button" class="secondary chip cmd-quick" data-cmd="battery" disabled>battery</button>
-        <button type="button" class="secondary chip cmd-quick" data-cmd="charge" disabled>charge</button>
-        <button type="button" class="secondary chip cmd-quick" data-cmd="charge off" disabled>charge off</button>
-        <button type="button" class="secondary chip cmd-quick" data-cmd="boost" disabled>boost</button>
-        <button type="button" class="secondary chip cmd-quick" data-cmd="stop" disabled>stop</button>
-      </div>
-      <form id="stmCmdForm" class="cmd-bar">
-        <input id="stmCmdInput" class="cmd-input" type="text" maxlength="120"
-               placeholder="Commande shell STM32 (ex: help, motor 1 200, move 100, stop)..." disabled />
-        <button id="btnSendCmd" type="submit" disabled>Envoyer</button>
-      </form>
-    </div>
-  </div>
+    </section>
+  </main>
 
   <script>
+    "use strict";
+
+    /* =====================================================================
+     * Constantes Firmware (Informatics/app/motor.h, shell.c, ota BLE)
+     * ===================================================================== */
+    const FW = {
+      TICKS_PER_REV: 1400,
+      WHEEL_D_MM: 43.043,
+      TRACK_MM: 104.0,
+      TRIM_DEFAULT: -160,
+      BIAS_DEFAULT: -4.4,
+      PID_DEFAULT: [8.0, 25.0, 0.30],
+      MIN_DUTY: 550
+    };
+    const MM_PER_TICK = (Math.PI * FW.WHEEL_D_MM) / FW.TICKS_PER_REV;
+
     const SVC_UUID  = "7b5a0001-3c91-4d2e-9a4b-8f12c0e5d100";
     const CTRL_UUID = "7b5a0002-3c91-4d2e-9a4b-8f12c0e5d100";
     const DATA_UUID = "7b5a0003-3c91-4d2e-9a4b-8f12c0e5d100";
@@ -344,6 +939,7 @@
     const BLE_EVT_FLASH_DONE      = 0x84;
     const BLE_EVT_COMMIT_ACCEPTED = 0x85;
     const BLE_EVT_STM32_LOG       = 0x86;
+    const BLE_EVT_LIDAR_DATA      = 0x87;
 
     const STM_STATUS_MSG = {
       0: "OK : firmware programme et redemarre",
@@ -366,269 +962,697 @@
       8: "Erreur lecture/ecriture Flash interne nRF52840"
     };
 
+    const ARENA_W_MM = 3000;
+    const ARENA_H_MM = 2000;
+    const ARENA_PRESETS = {
+      center_up:    { xCm: 150, yCm: 100, capDeg: 90 },
+      center_right: { xCm: 150, yCm: 100, capDeg: 0 },
+      edge_left:    { xCm: 20,  yCm: 100, capDeg: 0 },
+      edge_bottom:  { xCm: 150, yCm: 20,  capDeg: 90 },
+      corner_bl:    { xCm: 20,  yCm: 20,  capDeg: 0 },
+      corner_tl:    { xCm: 20,  yCm: 180, capDeg: 0 },
+      corner_br:    { xCm: 280, yCm: 20,  capDeg: 180 }
+    };
+
     const $ = (id) => document.getElementById(id);
+    const textDec = new TextDecoder("utf-8", { fatal: false });
+    const textEnc = new TextEncoder();
+
+    /* =====================================================================
+     * Etat global
+     * ===================================================================== */
+    let link = null;               // { mode: "ble"|"sim", label, sendLine, close, device?, ctrlChar?, dataChar? }
     let target = "stm32";
-    let device = null;
-    let ctrlChar = null;
-    let dataChar = null;
     let fwBytes = null;
-    let fwFileName = "";
     let fwCrc32 = 0;
     let maxWriteBytes = 20;
     let maxStmSize = STM32_APP_MAX_DEFAULT;
     let maxNrfSize = NRF_SLOT1_MAX_DEFAULT;
-    let isBusy = false;
-    let isSendingCmd = false;
-    let pendingWaiter = null;
-    const stmTextDecoder = new TextDecoder("utf-8", { fatal: false });
-    const stmTextEncoder = new TextEncoder();
-    const STM_LOG_MAX_LINES = 1000;
-    let stmRxCarry = "";
-    let stmLogLines = [];
+    let isBusy = false;            // OTA en cours
+    let pendingOtaWaiter = null;
+    let txChain = Promise.resolve();
+    let hideUntil = 0;
+    let lastBinaryPoseMs = -1e9;
+    let goBusy = false;
+    let sim = null;
+
+    const CONSOLE_MAX_LINES = 900;
+    let consoleLines = [];
+    let consoleRaf = null;
+    let rxCarry = "";
     let cmdHistory = [];
     let cmdHistoryIdx = -1;
 
-    function updateStmLogCount() {
-      const n = stmLogLines.length;
-      $("stmLogCount").textContent = `${n} ${n <= 1 ? "ligne" : "lignes"}`;
-    }
+    const servoCfg = {
+      1: { deg: 40, open: 40, close: 120, attached: false, us: 0 },
+      2: { deg: 40, open: 40, close: 120, attached: false, us: 0 }
+    };
 
-    function clearStmLog() {
-      stmRxCarry = "";
-      stmLogLines = [];
-      $("stmLog").textContent = "";
-      updateStmLogCount();
-    }
+    const robotState = {
+      odom: { xMm: 0, yMm: 0, thetaDeg: 0, distMm: 0, moving: false },
+      trueOdom: null,            // Pose reelle (simulation uniquement)
+      path: [{ xMm: 1500, yMm: 1000 }],
+      truePath: [],
+      targetArena: null,         // { xMm, yMm }
+      ticks: [0, 0],
+      hist: [],                  // { t, thDeg, diff, yMm }
+      turnSign: 1
+    };
 
-    function appendStm32LineLocal(line) {
-      const showTime = $("chkStmTime").checked;
-      const now = showTime ? new Date().toLocaleTimeString() : "";
-      stmLogLines.push(showTime ? `[${now}] ${line}` : line);
-      if (stmLogLines.length > STM_LOG_MAX_LINES) {
-        stmLogLines = stmLogLines.slice(stmLogLines.length - STM_LOG_MAX_LINES);
-      }
-      const pre = $("stmLog");
-      pre.textContent = stmLogLines.join("\n") + (stmLogLines.length > 0 ? "\n" : "");
-      if ($("chkStmScroll").checked) {
-        pre.scrollTop = pre.scrollHeight;
-      }
-      updateStmLogCount();
-    }
+    const lidarState = {
+      rxScan: null,
+      currentPts: [],
+      prevPts: [],
+      inArenaPts: 0,
+      scanId: 0,
+      periodMs: 0,
+      running: false,
+      autoSpeed: true,
+      pwr5v: false,
+      duty: 0,
+      targetPeriodMs: 200,
+      lastScanPts: 0,
+      validPkts: 0,
+      rejectedPkts: 0,
+      uartErr: 0,
+      minPt: null,
+      hoverPt: null
+    };
 
-    function appendStm32LogChunk(text) {
-      const combined = stmRxCarry + text;
-      const parts = combined.split("\n");
-      stmRxCarry = parts.pop();
-      if (parts.length === 0) return;
-
-      for (const raw of parts) {
-        const line = raw.replace(/\r/g, "");
-        if (line.length === 0) continue;
-        const mTrim = line.match(/(?:\[MOTOR\]\s*Trim\s*=|Trim\s*:)\s*([+-]?\d+)/);
-        if (mTrim) {
-          const tVal = Math.max(-500, Math.min(500, parseInt(mTrim[1], 10)));
-          $("trimInput").value = String(tVal);
-          $("trimBadge").textContent = `Trim : ${tVal > 0 ? "+" + tVal : tVal}`;
-        }
-        const mBias = line.match(/(?:\[MOTOR\]\s*Biais roues\s*=|Biais roues\s*\(D\/G\)\s*:)\s*([+-]?\d+(?:\.\d+)?)/);
-        if (mBias) {
-          const bVal = Math.max(-200, Math.min(200, parseFloat(mBias[1])));
-          $("biasInput").value = String(bVal);
-          $("biasBadge").textContent = `Biais : ${bVal > 0 ? "+" + bVal.toFixed(1) : bVal.toFixed(1)}`;
-        }
-        appendStm32LineLocal(line);
-      }
-    }
-
-    function addLog(msg) {
-      const now = new Date().toLocaleTimeString();
-      $("log").textContent += `[${now}] ${msg}\n`;
-      $("log").scrollTop = $("log").scrollHeight;
-    }
-
+    /* =====================================================================
+     * Utilitaires UI & Console colorisee
+     * ===================================================================== */
     function setBadge(el, text, cls) {
       el.textContent = text;
       el.className = "badge" + (cls ? " " + cls : "");
     }
 
-    function updateTargetUi() {
-      const isStm = (target === "stm32");
-      $("btnTargetStm").classList.toggle("active", isStm);
-      $("btnTargetNrf").classList.toggle("active", !isStm);
-      $("dropExpected").textContent = isStm ? "Informatics.bin" : "zephyr.signed.bin";
-      $("targetHint").innerHTML = isStm
-        ? 'Mode <strong>STM32G431</strong> : fichier attendu <code>Informatics.bin</code> (compile pour <code>0x08004000</code>).'
-        : 'Mode <strong>nRF52840</strong> : fichier attendu <code>zephyr.signed.bin</code> (image MCUboot signee, dossier <code>nrf52840/build/nrf52840/zephyr/</code>).';
-      $("btnFlash").textContent = isStm ? "Flasher la STM32" : "Flasher le nRF52840";
-      $("bleStageLabel").innerHTML = isStm
-        ? "Envoi BLE PC &rarr; nRF52840 (RAM)"
-        : "Envoi BLE + ecriture Flash Slot1 (nRF52840)";
-      $("stage2Label").innerHTML = isStm
-        ? "Programmation UART nRF52840 &rarr; STM32"
-        : "Verification CRC32 &amp; preparation reboot MCUboot";
+    function clampInt(v, lo, hi) {
+      const n = Math.round(Number(v) || 0);
+      return Math.max(lo, Math.min(hi, n));
+    }
+
+    function addOtaLog(msg) {
+      const now = new Date().toLocaleTimeString();
+      const el = $("otaLog");
+      el.textContent += `[${now}] ${msg}\n`;
+      el.scrollTop = el.scrollHeight;
+    }
+
+    function scheduleConsoleRender() {
+      if (consoleRaf) return;
+      consoleRaf = requestAnimationFrame(() => {
+        consoleRaf = null;
+        const pre = $("stmLog");
+        const atBottom = pre.scrollTop + pre.clientHeight >= pre.scrollHeight - 30;
+        const frag = document.createDocumentFragment();
+        for (const entry of consoleLines) {
+          const sp = document.createElement("span");
+          if (entry.cls) sp.className = entry.cls;
+          sp.textContent = entry.text + "\n";
+          frag.appendChild(sp);
+        }
+        pre.innerHTML = "";
+        pre.appendChild(frag);
+        if (atBottom || $("chkStmScroll").checked) {
+          pre.scrollTop = pre.scrollHeight;
+        }
+        const n = consoleLines.length;
+        $("stmLogCount").textContent = `${n} ${n <= 1 ? "ligne" : "lignes"}`;
+      });
+    }
+
+    function con(line, cls = "") {
+      const text = $("chkStmTime").checked ? `[${new Date().toLocaleTimeString()}] ${line}` : line;
+      consoleLines.push({ text, cls });
+      if (consoleLines.length > CONSOLE_MAX_LINES) {
+        consoleLines = consoleLines.slice(consoleLines.length - CONSOLE_MAX_LINES);
+      }
+      scheduleConsoleRender();
+    }
+
+    function clearConsole() {
+      rxCarry = "";
+      consoleLines = [];
+      $("stmLog").innerHTML = "";
+      $("stmLogCount").textContent = "0 lignes";
+    }
+
+    function setInputIfIdle(id, val) {
+      const el = $(id);
+      if (el && document.activeElement !== el) {
+        el.value = String(val);
+      }
     }
 
     function updateUiState() {
-      const connected = Boolean(device && device.gatt && device.gatt.connected && ctrlChar && dataChar);
-      const canCmd = connected && !isBusy && !isSendingCmd;
-      $("btnConnect").disabled = connected || isBusy;
+      const connected = Boolean(link);
+      const isBle = Boolean(link && link.mode === "ble" && link.ctrlChar && link.dataChar);
+      const canCmd = connected && !isBusy;
+
+      $("btnBle").disabled = connected || isBusy || !navigator.bluetooth;
+      $("btnSim").disabled = connected || isBusy;
       $("btnDisconnect").disabled = !connected || isBusy;
+
+      if (!connected) {
+        setBadge($("connBadge"), "Deconnecte", "");
+      } else {
+        setBadge($("connBadge"), link.label, link.mode === "sim" ? "warn" : "ok");
+      }
+
       $("btnTargetStm").disabled = isBusy;
       $("btnTargetNrf").disabled = isBusy;
-      $("btnFlash").disabled = !connected || !fwBytes || isBusy;
-      $("stmCmdInput").disabled = !connected || isBusy;
+      $("btnFlash").disabled = !isBle || !fwBytes || isBusy;
+
+      $("stmCmdInput").disabled = !canCmd;
       $("btnSendCmd").disabled = !canCmd;
-      $("trimInput").disabled = !connected || isBusy;
-      $("btnTrimMinus").disabled = !canCmd;
-      $("btnTrimPlus").disabled = !canCmd;
-      $("btnApplyTrim").disabled = !canCmd;
-      $("btnResetTrim").disabled = !canCmd;
-      $("biasInput").disabled = !connected || isBusy;
-      $("btnBiasMinus").disabled = !canCmd;
-      $("btnBiasPlus").disabled = !canCmd;
-      $("btnApplyBias").disabled = !canCmd;
-      $("btnResetBias").disabled = !canCmd;
-      document.querySelectorAll(".cmd-quick").forEach((b) => { b.disabled = !canCmd; });
+      $("btnGo").disabled = !canCmd || !robotState.targetArena || goBusy;
+      $("btnClearTarget").disabled = !robotState.targetArena;
+
+      document.querySelectorAll(".link-act, .trim-act, .trim-inp, .servo-act, .servo-inp, .lidar-act, .lidar-inp, .cmd-quick").forEach((el) => {
+        el.disabled = !canCmd;
+      });
+      $("btnApplyTrimSugg").disabled = !canCmd || $("trimSugg").textContent === "--";
+
+      $("stSimHint").textContent = (link && link.mode === "sim")
+        ? "Simulation active : derive physique (~4 cm/2.6 m par defaut) visible en jaune."
+        : "";
     }
 
-    async function sendStm32Command(rawText, clearInput = false) {
-      const cmd = (rawText || "").replace(/[\r\n]+/g, "").trim();
-      if (!cmd || !ctrlChar || isBusy || isSendingCmd) return;
-
-      isSendingCmd = true;
-      updateUiState();
-      try {
-        appendStm32LineLocal(`[PC -> BLE] > ${cmd}`);
-        const bytes = stmTextEncoder.encode(cmd + "\n");
-        const chunkCap = Math.max(1, Math.min(128, maxWriteBytes - 1));
-        for (let off = 0; off < bytes.length; off += chunkCap) {
-          const slice = bytes.subarray(off, Math.min(bytes.length, off + chunkCap));
-          const pkt = new Uint8Array(1 + slice.length);
-          pkt[0] = BLE_CMD_STM32_SHELL;
-          pkt.set(slice, 1);
-          await ctrlChar.writeValueWithResponse(pkt);
-        }
-
-        if (cmdHistory.length === 0 || cmdHistory[cmdHistory.length - 1] !== cmd) {
-          cmdHistory.push(cmd);
-          if (cmdHistory.length > 50) cmdHistory.shift();
-        }
-        cmdHistoryIdx = -1;
-        if (clearInput) {
-          $("stmCmdInput").value = "";
-        }
-      } catch (e) {
-        const errMsg = `ERREUR BLE commande "${cmd}" : ${e.message || e}`;
-        addLog(errMsg);
-        appendStm32LineLocal(`[ERREUR] ${errMsg}`);
-      } finally {
-        isSendingCmd = false;
-        updateUiState();
-        if (clearInput && !$("stmCmdInput").disabled) {
-          $("stmCmdInput").focus();
-        }
-      }
+    /* =====================================================================
+     * Repere Terrain 3 m x 2 m & Conversions Odom -> Terrain
+     * ===================================================================== */
+    function getStartPose() {
+      const xCm = Math.max(0, Math.min(300, Number($("lidarStartX").value) || 0));
+      const yCm = Math.max(0, Math.min(200, Number($("lidarStartY").value) || 0));
+      const capDeg = Number($("lidarStartCap").value) || 0;
+      return {
+        xMm: xCm * 10,
+        yMm: yCm * 10,
+        capDeg,
+        capRad: (capDeg * Math.PI) / 180
+      };
     }
 
-    function crc32Ieee(bytes) {
-      let crc = 0xFFFFFFFF;
-      for (let i = 0; i < bytes.length; i++) {
-        crc ^= bytes[i];
-        for (let b = 0; b < 8; b++) {
-          crc = (crc & 1) ? ((crc >>> 1) ^ 0xEDB88320) : (crc >>> 1);
-        }
-      }
-      return (crc ^ 0xFFFFFFFF) >>> 0;
+    function odomToArena(start, odom) {
+      const c0 = Math.cos(start.capRad);
+      const s0 = Math.sin(start.capRad);
+      const headingDeg = start.capDeg + odom.thetaDeg;
+      return {
+        xMm: start.xMm + odom.xMm * c0 - odom.yMm * s0,
+        yMm: start.yMm + odom.xMm * s0 + odom.yMm * c0,
+        headingDeg,
+        headingRad: (headingDeg * Math.PI) / 180
+      };
     }
 
-    function validateImage(bytes, tgt) {
-      if (tgt === "stm32") {
-        if (bytes.length < 8 || bytes.length > maxStmSize) {
-          return `Taille invalide pour STM32 (${bytes.length} octets, max ${maxStmSize})`;
-        }
-        const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-        const msp = dv.getUint32(0, true);
-        const rst = dv.getUint32(4, true);
-        if ((msp & 0x2FFE0000) !== 0x20000000 || msp < 0x20000400 || msp > 0x20008000) {
-          return `MSP initial invalide (0x${msp.toString(16).padStart(8, "0")})`;
-        }
-        if (rst < STM32_APP_ADDR || rst >= STM32_APP_ADDR + STM32_APP_MAX_DEFAULT || (rst & 1) === 0) {
-          return `Adresse de reset invalide (0x${rst.toString(16).padStart(8, "0")}) — verifiez qu'il s'agit de Informatics.bin (0x08004000)`;
-        }
-        return null;
+    function getRobotPoseArena() {
+      const start = getStartPose();
+      if (!($("chkLidarOdom") && $("chkLidarOdom").checked)) {
+        return { xMm: start.xMm, yMm: start.yMm, headingDeg: start.capDeg, headingRad: start.capRad };
       }
-
-      if (bytes.length < 512 || bytes.length > maxNrfSize) {
-        return `Taille invalide pour nRF52840 (${bytes.length} octets, max ${maxNrfSize})`;
-      }
-      const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-      const magic = dv.getUint32(0, true);
-      if (magic !== MCUBOOT_MAGIC) {
-        return `Magic MCUboot absent (0x${magic.toString(16).padStart(8, "0")}, attendu 0x96f3b83d) — utilisez zephyr.signed.bin`;
-      }
-      return null;
+      return odomToArena(start, robotState.odom);
     }
 
-    async function loadFile(file) {
-      if (!file) return;
-      const arr = new Uint8Array(await file.arrayBuffer());
-      fwFileName = file.name;
-      revalidateLoadedBytes(arr, file.name);
+    function lidarPointToArena(p, pose) {
+      const off = parseInt($("lidarRotSelect").value, 10) || 0;
+      const rad = ((p.a + off) * Math.PI) / 180;
+      const ang = pose.headingRad - rad;
+      return {
+        ax: pose.xMm + p.d * Math.cos(ang),
+        ay: pose.yMm + p.d * Math.sin(ang)
+      };
     }
 
-    function revalidateLoadedBytes(arr, name) {
-      const err = validateImage(arr, target);
-      if (err) {
-        fwBytes = null;
-        $("fileInfo").textContent = `Fichier rejete (${target.toUpperCase()}) : ${err}`;
-        addLog(`ERREUR fichier "${name}" : ${err}`);
-        updateUiState();
+    function lidarDisplayAngle(deg) {
+      const off = parseInt($("lidarRotSelect").value, 10) || 0;
+      return (((deg + off) % 360) + 360) % 360;
+    }
+
+    function isInsideArena(ax, ay) {
+      return ax >= -20 && ax <= ARENA_W_MM + 20 && ay >= -20 && ay <= ARENA_H_MM + 20;
+    }
+
+    function getArenaMetrics(w, h) {
+      const padL = 38, padR = 14, padT = 16, padB = 26;
+      const scale = Math.min((w - padL - padR) / ARENA_W_MM, (h - padT - padB) / ARENA_H_MM);
+      const mapW = ARENA_W_MM * scale;
+      const mapH = ARENA_H_MM * scale;
+      const ox = padL + (w - padL - padR - mapW) / 2;
+      const oy = padT + (h - padT - padB - mapH) / 2;
+      return { ox, oy, mapW, mapH, scale };
+    }
+
+    function arenaToCanvas(axMm, ayMm, m) {
+      return { px: m.ox + axMm * m.scale, py: m.oy + m.mapH - ayMm * m.scale };
+    }
+
+    function canvasToArena(px, py, m) {
+      return {
+        axMm: (px - m.ox) / m.scale,
+        ayMm: (m.oy + m.mapH - py) / m.scale
+      };
+    }
+
+    function lidarColorForDist(distMm) {
+      if (distMm < 350) return "#f87171";
+      if (distMm < 1000) return "#fbbf24";
+      return "#38bdf8";
+    }
+
+    function drawRobotShape(ctx, pose, m, strokeCol, fillCol) {
+      const rPos = arenaToCanvas(pose.xMm, pose.yMm, m);
+      const rPx = Math.max(7, Math.min(18, 90 * m.scale));
+      ctx.fillStyle = fillCol;
+      ctx.strokeStyle = strokeCol;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(rPos.px, rPos.py, rPx, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      const fwdX = Math.cos(pose.headingRad);
+      const fwdY = -Math.sin(pose.headingRad);
+      const leftX = -Math.sin(pose.headingRad);
+      const leftY = -Math.cos(pose.headingRad);
+      ctx.fillStyle = strokeCol;
+      ctx.beginPath();
+      ctx.moveTo(rPos.px + fwdX * (rPx + 3), rPos.py + fwdY * (rPx + 3));
+      ctx.lineTo(rPos.px - fwdX * (rPx * 0.55) + leftX * (rPx * 0.65),
+                 rPos.py - fwdY * (rPx * 0.55) + leftY * (rPx * 0.65));
+      ctx.lineTo(rPos.px - fwdX * (rPx * 0.55) - leftX * (rPx * 0.65),
+                 rPos.py - fwdY * (rPx * 0.55) - leftY * (rPx * 0.65));
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    function renderArenaCanvas() {
+      const canvas = $("lidarCanvas");
+      if (!canvas) return;
+      const rect = canvas.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      const wCss = Math.max(280, Math.round(rect.width || 640));
+      const hCss = Math.max(186, Math.round(rect.height || Math.round((wCss * 2) / 3)));
+      const wPx = Math.round(wCss * dpr);
+      const hPx = Math.round(hCss * dpr);
+      if (canvas.width !== wPx || canvas.height !== hPx) {
+        canvas.width = wPx;
+        canvas.height = hPx;
+      }
+
+      const ctx = canvas.getContext("2d");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const m = getArenaMetrics(wCss, hCss);
+      const pose = getRobotPoseArena();
+      const clipArena = Boolean($("chkLidarClipArena") && $("chkLidarClipArena").checked);
+
+      ctx.fillStyle = "#020617";
+      ctx.fillRect(0, 0, wCss, hCss);
+
+      /* Quadrillage 50 cm du terrain 3 m x 2 m */
+      ctx.lineWidth = 1;
+      ctx.font = "11px ui-monospace, SFMono-Regular, monospace";
+      for (let x = 0; x <= ARENA_W_MM; x += 500) {
+        const { px } = arenaToCanvas(x, 0, m);
+        ctx.strokeStyle = (x % 1000 === 0) ? "#334155" : "#1e293b";
+        ctx.beginPath(); ctx.moveTo(px, m.oy); ctx.lineTo(px, m.oy + m.mapH); ctx.stroke();
+        ctx.fillStyle = "#94a3b8"; ctx.textAlign = "center"; ctx.textBaseline = "top";
+        ctx.fillText(`${(x / 1000).toFixed(x % 1000 === 0 ? 0 : 1)}m`, px, m.oy + m.mapH + 6);
+      }
+      for (let y = 0; y <= ARENA_H_MM; y += 500) {
+        const { py } = arenaToCanvas(0, y, m);
+        ctx.strokeStyle = (y % 1000 === 0) ? "#334155" : "#1e293b";
+        ctx.beginPath(); ctx.moveTo(m.ox, py); ctx.lineTo(m.ox + m.mapW, py); ctx.stroke();
+        ctx.fillStyle = "#94a3b8"; ctx.textAlign = "right"; ctx.textBaseline = "middle";
+        ctx.fillText(`${(y / 1000).toFixed(y % 1000 === 0 ? 0 : 1)}m`, m.ox - 6, py);
+      }
+
+      ctx.strokeStyle = "#64748b";
+      ctx.lineWidth = 1.6;
+      ctx.strokeRect(m.ox, m.oy, m.mapW, m.mapH);
+
+      ctx.save();
+      if (clipArena) {
+        ctx.beginPath();
+        ctx.rect(m.ox - 3, m.oy - 3, m.mapW + 6, m.mapH + 6);
+        ctx.clip();
+      }
+
+      /* Canettes simulees (mode Simulation uniquement) */
+      if (sim) {
+        for (const c of sim.cans) {
+          const pt = arenaToCanvas(c.xMm, c.yMm, m);
+          ctx.strokeStyle = c.col === "R" ? "#f87171" : "#22c55e";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(pt.px, pt.py, Math.max(3, c.rMm * m.scale), 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+
+      /* Cercles de portee 0.5m / 1m autour du robot */
+      const rPos = arenaToCanvas(pose.xMm, pose.yMm, m);
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.14)";
+      ctx.lineWidth = 1;
+      for (const rMm of [500, 1000]) {
+        ctx.beginPath();
+        ctx.arc(rPos.px, rPos.py, rMm * m.scale, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      /* Position de depart */
+      const start = getStartPose();
+      const sPos = arenaToCanvas(start.xMm, start.yMm, m);
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.55)";
+      ctx.beginPath();
+      ctx.moveTo(sPos.px - 5, sPos.py); ctx.lineTo(sPos.px + 5, sPos.py);
+      ctx.moveTo(sPos.px, sPos.py - 5); ctx.lineTo(sPos.px, sPos.py + 5);
+      ctx.stroke();
+
+      /* Trace reelle (simulation) */
+      if (robotState.truePath.length > 1) {
+        ctx.strokeStyle = "rgba(245, 158, 11, 0.72)";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        robotState.truePath.forEach((pt, i) => {
+          const p = arenaToCanvas(pt.xMm, pt.yMm, m);
+          if (i === 0) ctx.moveTo(p.px, p.py); else ctx.lineTo(p.px, p.py);
+        });
+        ctx.stroke();
+      }
+
+      /* Trace odométrique */
+      if (robotState.path.length > 1) {
+        ctx.strokeStyle = "rgba(34, 197, 94, 0.78)";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        robotState.path.forEach((pt, i) => {
+          const p = arenaToCanvas(pt.xMm, pt.yMm, m);
+          if (i === 0) ctx.moveTo(p.px, p.py); else ctx.lineTo(p.px, p.py);
+        });
+        ctx.stroke();
+      }
+
+      /* Remanence scan precedent */
+      if ($("chkLidarTrail").checked && lidarState.prevPts.length > 0) {
+        ctx.fillStyle = "rgba(56, 189, 248, 0.24)";
+        for (const p of lidarState.prevPts) {
+          const { ax, ay } = lidarPointToArena(p, pose);
+          if (clipArena && !isInsideArena(ax, ay)) continue;
+          const { px, py } = arenaToCanvas(ax, ay, m);
+          ctx.fillRect(px - 1.2, py - 1.2, 2.4, 2.4);
+        }
+      }
+
+      /* Points LiDAR actifs */
+      let best = null;
+      let shownCount = 0;
+      for (const p of lidarState.currentPts) {
+        const { ax, ay } = lidarPointToArena(p, pose);
+        if (clipArena && !isInsideArena(ax, ay)) continue;
+        shownCount++;
+        if (!best || p.d < best.d) best = { ...p, ax, ay };
+        const { px, py } = arenaToCanvas(ax, ay, m);
+        ctx.fillStyle = lidarColorForDist(p.d);
+        ctx.beginPath();
+        ctx.arc(px, py, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      lidarState.inArenaPts = shownCount;
+      lidarState.minPt = best;
+
+      if (best) {
+        const { px, py } = arenaToCanvas(best.ax, best.ay, m);
+        ctx.strokeStyle = "#f43f5e";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(px, py, 6, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      if (lidarState.hoverPt) {
+        const { px, py } = arenaToCanvas(lidarState.hoverPt.ax, lidarState.hoverPt.ay, m);
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(px, py, 5.5, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      /* Cible cliquée pour Aller à la cible */
+      if (robotState.targetArena) {
+        const tp = arenaToCanvas(robotState.targetArena.xMm, robotState.targetArena.yMm, m);
+        ctx.strokeStyle = "#e879f9";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.arc(tp.px, tp.py, 8, 0, Math.PI * 2);
+        ctx.moveTo(tp.px - 12, tp.py); ctx.lineTo(tp.px + 12, tp.py);
+        ctx.moveTo(tp.px, tp.py - 12); ctx.lineTo(tp.px, tp.py + 12);
+        ctx.stroke();
+
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.moveTo(rPos.px, rPos.py);
+        ctx.lineTo(tp.px, tp.py);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      /* Pose reelle simulee (jaune) puis pose odometrique (verte) */
+      if (robotState.trueOdom) {
+        const trueArena = odomToArena(start, robotState.trueOdom);
+        drawRobotShape(ctx, trueArena, m, "#f59e0b", "rgba(245, 158, 11, 0.16)");
+      }
+      drawRobotShape(ctx, pose, m, "#22c55e", "rgba(34, 197, 94, 0.18)");
+
+      ctx.restore();
+    }
+
+    function drawChart() {
+      const canvas = $("chartCanvas");
+      if (!canvas) return;
+      const rect = canvas.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      const wCss = Math.max(260, Math.round(rect.width || 600));
+      const hCss = Math.max(100, Math.round(rect.height || 136));
+      const wPx = Math.round(wCss * dpr), hPx = Math.round(hCss * dpr);
+      if (canvas.width !== wPx || canvas.height !== hPx) {
+        canvas.width = wPx; canvas.height = hPx;
+      }
+      const ctx = canvas.getContext("2d");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.fillStyle = "#020617";
+      ctx.fillRect(0, 0, wCss, hCss);
+
+      ctx.strokeStyle = "#1e293b";
+      ctx.beginPath(); ctx.moveTo(0, hCss / 2); ctx.lineTo(wCss, hCss / 2); ctx.stroke();
+
+      const h = robotState.hist;
+      ctx.font = "11px ui-monospace, SFMono-Regular, monospace";
+      if (h.length < 2) {
+        ctx.fillStyle = "#94a3b8";
+        ctx.fillText("En attente de mesures (odom)...", 10, 20);
         return;
       }
-      fwBytes = arr;
-      fwCrc32 = crc32Ieee(arr);
-      const dv = new DataView(arr.buffer, arr.byteOffset, arr.byteLength);
-      const extra = (target === "stm32")
-        ? `Reset=0x${dv.getUint32(4, true).toString(16).padStart(8, "0")}`
-        : `MCUboot Magic OK`;
-      $("fileInfo").textContent =
-        `${name} — ${arr.length} octets (${(arr.length / 1024).toFixed(1)} Ko) | CRC32=0x${fwCrc32.toString(16).padStart(8, "0").toUpperCase()} | ${extra}`;
-      addLog(`Firmware ${target.toUpperCase()} charge : ${name} (${arr.length} octets, CRC32=0x${fwCrc32.toString(16).padStart(8, "0")})`);
-      updateUiState();
-    }
 
-    function selectTarget(newTarget) {
-      if (isBusy || target === newTarget) return;
-      target = newTarget;
-      updateTargetUi();
-      fwBytes = null;
-      $("fileInfo").textContent = "Aucun fichier charge pour cette cible.";
-      updateUiState();
-    }
+      const t0 = h[0].t, t1 = Math.max(t0 + 0.1, h[h.length - 1].t);
+      const series = [
+        ["thDeg", "#38bdf8", "\u00B0"],
+        ["diff",  "#f59e0b", " t"],
+        ["yMm",   "#22c55e", " mm"]
+      ];
+      series.forEach(([key, col, unit], idx) => {
+        const mx = Math.max(1, ...h.map((p) => Math.abs(p[key])));
+        ctx.beginPath();
+        h.forEach((p, j) => {
+          const x = ((p.t - t0) / (t1 - t0)) * (wCss - 12) + 6;
+          const y = (hCss / 2) - (p[key] / mx) * (hCss / 2 - 14);
+          if (j === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
 
-    function waitForNotify(expectedCodes, timeoutMs) {
-      return new Promise((resolve, reject) => {
-        const timer = setTimeout(() => {
-          pendingWaiter = null;
-          reject(new Error(`Timeout notification BLE (${timeoutMs} ms)`));
-        }, timeoutMs);
-
-        pendingWaiter = (pkt) => {
-          const code = pkt[0];
-          if (code === BLE_EVT_ERROR) {
-            clearTimeout(timer);
-            pendingWaiter = null;
-            const e = pkt[1];
-            reject(new Error(BLE_ERR_MSG[e] || `Erreur BLE #${e}`));
-            return;
-          }
-          if (expectedCodes.includes(code)) {
-            clearTimeout(timer);
-            pendingWaiter = null;
-            resolve(pkt);
-          }
-        };
+        ctx.fillStyle = col;
+        const lastVal = h[h.length - 1][key];
+        ctx.fillText(`${lastVal.toFixed(key === "thDeg" ? 1 : 0)}${unit} (\u00B1${mx.toFixed(0)})`, 8 + idx * 165, 14);
       });
+    }
+
+    function updateLidarAndPoseUi() {
+      const hz = lidarState.periodMs > 0 ? (1000 / lidarState.periodMs).toFixed(2) : "--";
+      let badgeTxt = lidarState.running ? `ACTIF \u00B7 ${hz} Hz` : "ARRETE";
+      let badgeCls = lidarState.running ? "ok" : "";
+      if (lidarState.running && !lidarState.pwr5v) {
+        badgeTxt = "BOOST 5V INACTIF";
+        badgeCls = "warn";
+      }
+      setBadge($("lidarBadge"), badgeTxt, badgeCls);
+
+      const arenaPose = getRobotPoseArena();
+      $("poseX").textContent = `${(arenaPose.xMm / 1000).toFixed(2)} m`;
+      $("poseY").textContent = `${(arenaPose.yMm / 1000).toFixed(2)} m`;
+      $("poseT").textContent = `${arenaPose.headingDeg.toFixed(1)}\u00B0`;
+      $("poseD").textContent = `${(robotState.odom.distMm / 1000).toFixed(2)} m`;
+
+      $("lidarStatOdomRaw").textContent =
+        `${robotState.odom.xMm.toFixed(0)} mm, ${robotState.odom.yMm.toFixed(0)} mm \u00B7 ${robotState.odom.thetaDeg.toFixed(1)}\u00B0`;
+      $("lidarStatPts").textContent = `${lidarState.inArenaPts} / ${lidarState.currentPts.length} (scan: ${lidarState.lastScanPts})`;
+      $("lidarStatRot").textContent = `${hz} Hz (${lidarState.periodMs} ms) \u00B7 ${lidarState.duty}/1000`;
+      $("lidarStatMin").textContent = lidarState.minPt
+        ? `${lidarState.minPt.d} mm @ ${lidarDisplayAngle(lidarState.minPt.a).toFixed(1)}\u00B0`
+        : "--";
+      $("lidarStatPwr").textContent = lidarState.pwr5v ? "ACTIF (+5V OK)" : "INACTIF ('boost')";
+      $("lidarStatPkts").textContent = `#${lidarState.scanId} \u00B7 ${lidarState.validPkts}/${lidarState.rejectedPkts} \u00B7 err=${lidarState.uartErr}`;
+    }
+
+    function recordArenaPathPoint() {
+      const pose = getRobotPoseArena();
+      const last = robotState.path[robotState.path.length - 1];
+      if (!last || Math.hypot(pose.xMm - last.xMm, pose.yMm - last.yMm) >= 12) {
+        robotState.path.push({ xMm: pose.xMm, yMm: pose.yMm });
+        if (robotState.path.length > 600) robotState.path.shift();
+      }
+    }
+
+    let lastChartBleMs = 0;
+    function setOdomPose(xMm, yMm, thetaDeg, distMm, moving = robotState.odom.moving) {
+      const prev = robotState.odom;
+      const changed = (Math.abs(xMm - prev.xMm) > 0.2) ||
+                      (Math.abs(yMm - prev.yMm) > 0.2) ||
+                      (Math.abs(thetaDeg - prev.thetaDeg) > 0.15) ||
+                      (distMm !== undefined && Math.abs(distMm - prev.distMm) > 0.2);
+      robotState.odom = {
+        xMm,
+        yMm,
+        thetaDeg,
+        distMm: (distMm !== undefined) ? distMm : prev.distMm,
+        moving
+      };
+      if (changed) {
+        recordArenaPathPoint();
+        const now = performance.now();
+        if (moving && (now - lastChartBleMs) >= 250 && (now - lastBinaryPoseMs) < 1500) {
+          lastChartBleMs = now;
+          pushHistSample();
+        }
+      }
+      renderArenaCanvas();
+      updateLidarAndPoseUi();
+    }
+
+    function resetArenaPathToStart() {
+      const start = getStartPose();
+      robotState.path = [{ xMm: start.xMm, yMm: start.yMm }];
+      if (robotState.trueOdom) {
+        const ta = odomToArena(start, robotState.trueOdom);
+        robotState.truePath = [{ xMm: ta.xMm, yMm: ta.yMm }];
+      } else {
+        robotState.truePath = [];
+      }
+      recordArenaPathPoint();
+      renderArenaCanvas();
+      updateLidarAndPoseUi();
+    }
+
+    function resetLidarView() {
+      lidarState.rxScan = null;
+      lidarState.currentPts = [];
+      lidarState.prevPts = [];
+      lidarState.inArenaPts = 0;
+      lidarState.minPt = null;
+      lidarState.hoverPt = null;
+      resetArenaPathToStart();
+    }
+
+    /* =====================================================================
+     * Transports unifies (Bluetooth BLE, Simulation)
+     * ===================================================================== */
+    function sendCmd(cmd, opts = {}) {
+      if (!link) {
+        con("Pas connecte au robot.", "c-err");
+        return Promise.resolve(false);
+      }
+      if (isBusy) {
+        con("Transfert OTA en cours : commande ignoree.", "c-sys");
+        return Promise.resolve(false);
+      }
+      const clean = String(cmd || "").replace(/[\r\n]+/g, "").trim();
+      if (!clean) return Promise.resolve(false);
+
+      if (opts.silent) hideUntil = performance.now() + 1600;
+      if (!opts.silent || !$("chkHideTlm").checked) {
+        con(`> ${clean}`, "c-tx");
+      }
+      if (opts.recordHistory) {
+        if (cmdHistory.length === 0 || cmdHistory[cmdHistory.length - 1] !== clean) {
+          cmdHistory.push(clean);
+          if (cmdHistory.length > 60) cmdHistory.shift();
+        }
+        cmdHistoryIdx = -1;
+      }
+
+      const activeLink = link;
+      txChain = txChain
+        .then(() => activeLink.sendLine(clean))
+        .then(() => true, (e) => {
+          con(`ERREUR envoi "${clean}" : ${e.message || e}`, "c-err");
+          return false;
+        });
+      return txChain;
+    }
+
+    const lineWaiters = new Set();
+    function waitLine(re, timeoutMs) {
+      return new Promise((resolve, reject) => {
+        const w = { re, resolve, reject };
+        w.timer = setTimeout(() => {
+          lineWaiters.delete(w);
+          reject(new Error(`Pas de reponse (${Math.round(timeoutMs / 1000)} s)`));
+        }, timeoutMs);
+        lineWaiters.add(w);
+      });
+    }
+    function rejectAllLineWaiters(reason) {
+      for (const w of lineWaiters) {
+        clearTimeout(w.timer);
+        w.reject(new Error(reason));
+      }
+      lineWaiters.clear();
+    }
+
+    function setLink(newLink) {
+      link = newLink;
+      onLinkChange();
+      con(`Connecte : ${newLink.label}`, "c-ok");
+      setTimeout(() => {
+        if (link === newLink && !isBusy) readConfig();
+      }, 350);
+    }
+
+    async function disconnectLink() {
+      const l = link;
+      link = null;
+      lidarState.running = false;
+      rejectAllLineWaiters("Deconnexion");
+      if (pendingOtaWaiter) pendingOtaWaiter = null;
+      onLinkChange();
+      try { if (l) await l.close(); } catch (_) {}
+      con("Deconnecte.", "c-sys");
+    }
+
+    function onLinkChange() {
+      updateLidarAndPoseUi();
+      updateUiState();
+    }
+
+    async function readCtrlInfo(ctrlChar) {
+      const info = await ctrlChar.readValue();
+      maxWriteBytes = Math.max(20, info.getUint16(1, true));
+      maxStmSize = info.getUint32(3, true);
+      if (info.byteLength >= 11) {
+        maxNrfSize = info.getUint32(7, true);
+      }
     }
 
     function onCtrlNotify(ev) {
@@ -642,65 +1666,948 @@
         $("stmPctLabel").textContent = `${pct}%`;
         return;
       }
-
       if (code === BLE_EVT_STM32_LOG) {
-        appendStm32LogChunk(stmTextDecoder.decode(pkt.subarray(1)));
+        onRxText(textDec.decode(pkt.subarray(1), { stream: true }));
         return;
       }
-
-      if (pendingWaiter) {
-        pendingWaiter(pkt);
+      if (code === BLE_EVT_LIDAR_DATA) {
+        handleLidarPacket(pkt);
+        return;
       }
-    }
-
-    async function readCtrlInfo() {
-      const info = await ctrlChar.readValue();
-      maxWriteBytes = Math.max(20, info.getUint16(1, true));
-      maxStmSize = info.getUint32(3, true);
-      if (info.byteLength >= 11) {
-        maxNrfSize = info.getUint32(7, true);
+      if (pendingOtaWaiter) {
+        pendingOtaWaiter(pkt);
       }
     }
 
     async function connectBle() {
+      if (!navigator.bluetooth) {
+        con("Web Bluetooth indisponible dans ce navigateur.", "c-err");
+        return;
+      }
       try {
-        addLog("Recherche du peripherique BLE...");
-        device = await navigator.bluetooth.requestDevice({
+        addOtaLog("Recherche du peripherique BLE...");
+        setBadge($("connBadge"), "Connexion...", "warn");
+        const device = await navigator.bluetooth.requestDevice({
           filters: [{ services: [SVC_UUID] }, { namePrefix: "Robot_" }],
           optionalServices: [SVC_UUID]
         });
-
-        device.addEventListener("gattserverdisconnected", () => {
-          ctrlChar = null;
-          dataChar = null;
-          setBadge($("connBadge"), "Deconnecte", "");
-          addLog("Deconnecte du nRF52840.");
-          updateUiState();
-        });
-
-        setBadge($("connBadge"), "Connexion...", "warn");
         const server = await device.gatt.connect();
         const svc = await server.getPrimaryService(SVC_UUID);
-        ctrlChar = await svc.getCharacteristic(CTRL_UUID);
-        dataChar = await svc.getCharacteristic(DATA_UUID);
+        const ctrlChar = await svc.getCharacteristic(CTRL_UUID);
+        const dataChar = await svc.getCharacteristic(DATA_UUID);
 
-        clearStmLog();
+        clearConsole();
+        resetLidarView();
         await ctrlChar.startNotifications();
         ctrlChar.addEventListener("characteristicvaluechanged", onCtrlNotify);
-        await readCtrlInfo();
+        await readCtrlInfo(ctrlChar);
 
-        setBadge($("connBadge"), `Connecte (${device.name || "nRF52840"})`, "ok");
-        addLog(`Connecte. Paquet GATT max=${maxWriteBytes} o (STM32 max=${Math.round(maxStmSize / 1024)} Ko, nRF max=${Math.round(maxNrfSize / 1024)} Ko).`);
-        updateUiState();
+        const bleLink = {
+          mode: "ble",
+          label: `BLE (${device.name || "nRF52840"})`,
+          device,
+          ctrlChar,
+          dataChar,
+          sendLine: async (line) => {
+            const bytes = textEnc.encode(line + "\n");
+            const cap = Math.max(1, Math.min(128, maxWriteBytes - 1));
+            for (let off = 0; off < bytes.length; off += cap) {
+              const slice = bytes.subarray(off, off + cap);
+              const pkt = new Uint8Array(1 + slice.length);
+              pkt[0] = BLE_CMD_STM32_SHELL;
+              pkt.set(slice, 1);
+              await ctrlChar.writeValueWithResponse(pkt);
+            }
+          },
+          close: async () => {
+            if (device.gatt && device.gatt.connected) device.gatt.disconnect();
+          }
+        };
+
+        device.addEventListener("gattserverdisconnected", () => {
+          if (link === bleLink) {
+            link = null;
+            lidarState.running = false;
+            rejectAllLineWaiters("BLE deconnecte");
+            addOtaLog("Deconnecte du nRF52840.");
+            con("BLE deconnecte.", "c-err");
+            onLinkChange();
+          }
+        });
+
+        addOtaLog(`Connecte. Paquet GATT max=${maxWriteBytes} o (STM32 max=${Math.round(maxStmSize / 1024)} Ko, nRF max=${Math.round(maxNrfSize / 1024)} Ko).`);
+        setLink(bleLink);
       } catch (e) {
-        setBadge($("connBadge"), "Erreur", "err");
-        addLog(`Erreur connexion BLE : ${e.message || e}`);
+        if (e.name !== "NotFoundError") {
+          setBadge($("connBadge"), "Erreur", "err");
+          addOtaLog(`Erreur connexion BLE : ${e.message || e}`);
+          con(`Erreur BLE : ${e.message || e}`, "c-err");
+        }
+        onLinkChange();
+      }
+    }
+
+    /* =====================================================================
+     * Parseur Shell STM32 + Trames binaires LiDAR 0x87
+     * ===================================================================== */
+    const NUM = "([+-]?\\d+(?:\\.\\d+)?)";
+    const RE = {
+      pose: new RegExp(`\\[ODOM\\]\\s*Pose\\s*:\\s*X=${NUM}\\s*mm,\\s*Y=${NUM}\\s*mm,\\s*Cap=${NUM}\\s*deg(?:\\s*\\(dist=${NUM}\\s*mm\\))?`),
+      poseStatus: new RegExp(`^Odometrie\\s*:\\s*X=${NUM}\\s*mm,\\s*Y=${NUM}\\s*mm,\\s*Cap=${NUM}\\s*deg`),
+      polar: /^\[ODOM\] Polarite/,
+      trim: /(?:\[MOTOR\]\s*Trim\s*=|^Trim\s*:)\s*([+-]?\d+)/,
+      bias: new RegExp(`(?:\\[MOTOR\\]\\s*Biais roues\\s*=|^Biais roues \\(D\\/G\\)\\s*:)\\s*${NUM}`),
+      pid1: new RegExp(`\\[MOTOR\\]\\s*PID\\s*(?:reinitialise\\s*)?[=:]\\s*Kp:${NUM}\\s*Ki:${NUM}\\s*Kd:${NUM}`),
+      pid2: new RegExp(`^PID \\(Kp\\/Ki\\/Kd\\)\\s*:\\s*${NUM}\\s*\\/\\s*${NUM}\\s*\\/\\s*${NUM}`),
+      ticks: /^Ecart encodeurs\s*:\s*M1=([+-]?\d+),\s*M2=([+-]?\d+)/,
+      sugg: /^Suggestion trim\s*:\s*trim\s*([+-]?\d+)/,
+      motorHdr: /^Moteur (\d)\s*:\s*(.+)$/,
+      motorCmd: /^\s*Commande\s*:\s*([+-]?\d+)\/1000/,
+      motorSpd: /^\s*Vitesse\s*:\s*([+-]?\d+)\s*ticks\/s\s*\(([+-]?\d+)\s*tr\/min\)/,
+      driver: /^Driver\s*:\s*(.+)$/,
+      gripHdr: /^\[SERVO\]\s*Pince\s*:\s*([A-Z]+)\s*\(mask=([^)]+)\)/,
+      gripSrv: /^\[SERVO\]\s*S([12])\s*\([^)]*\)\s*:\s*(\d+)\s*deg\s*\((\d+)\s*us,\s*(ACTIF|RELACHE)\)\s*\|\s*Open=(\d+)\s*deg,\s*Close=(\d+)\s*deg/,
+      battVolt: /^Tension cellule\s*:\s*(\d+)\s*mV/,
+      battSoc: /^Niveau \(SOC\)\s*:\s*(\d+)\s*%/,
+      battLow: /BATTERIE FAIBLE/
+    };
+
+    let curMotorIdx = -1;
+    const motorParsed = [{}, {}];
+    let lastBattMv = null;
+
+    function refreshMotorDisplay() {
+      for (let i = 0; i < 2; i++) {
+        const m = motorParsed[i];
+        $(`m${i + 1}Info`).textContent = m.state
+          ? `${m.state} · cmd ${m.cmd ?? "--"} · ${m.tps ?? "--"} t/s (${m.rpm ?? "--"} rpm)`
+          : "--";
+      }
+    }
+
+    function refreshServoInputs() {
+      const id = parseInt($("servoSel").value, 10) || 1;
+      const s = servoCfg[id];
+      setInputIfIdle("servoSlider", s.deg);
+      setInputIfIdle("servoAngleInput", s.deg);
+      setInputIfIdle("servoOpenInput", s.open);
+      setInputIfIdle("servoCloseInput", s.close);
+      setBadge($("servoCurBadge"), `${s.deg}\u00B0 (${s.attached ? s.us + " us" : "RELACHE"})`, s.attached ? "ok" : "");
+    }
+
+    function pushHistSample() {
+      robotState.hist.push({
+        t: performance.now() / 1000,
+        thDeg: robotState.odom.thetaDeg,
+        diff: robotState.ticks[0] - robotState.ticks[1],
+        yMm: robotState.odom.yMm
+      });
+      if (robotState.hist.length > 600) robotState.hist.shift();
+      drawChart();
+    }
+
+    function parseShellLine(line) {
+      for (const w of [...lineWaiters]) {
+        const m = line.match(w.re);
+        if (m) {
+          clearTimeout(w.timer);
+          lineWaiters.delete(w);
+          w.resolve(m);
+        }
+      }
+
+      let m;
+      if (line === "odom") return 1;
+
+      if ((m = line.match(RE.pose)) || (m = line.match(RE.poseStatus))) {
+        const xMm = parseFloat(m[1]), yMm = parseFloat(m[2]), thDeg = parseFloat(m[3]);
+        const distMm = m[4] !== undefined ? parseFloat(m[4]) : robotState.odom.distMm;
+        setOdomPose(xMm, yMm, thDeg, distMm);
+        return RE.pose.test(line) ? 1 : 0;
+      }
+      if (RE.polar.test(line)) return 1;
+
+      if ((m = line.match(RE.trim))) {
+        const tVal = clampInt(m[1], -500, 500);
+        setInputIfIdle("trimInput", tVal);
+        $("trimBadge").textContent = `Trim : ${tVal > 0 ? "+" + tVal : tVal}`;
+        return /^Trim/.test(line) ? 1 : 0;
+      }
+      if ((m = line.match(RE.bias))) {
+        const bVal = Math.max(-200, Math.min(200, parseFloat(m[1])));
+        setInputIfIdle("biasInput", bVal.toFixed(1));
+        $("biasBadge").textContent = `Biais : ${bVal > 0 ? "+" + bVal.toFixed(1) : bVal.toFixed(1)}`;
+        return /^Biais/.test(line) ? 1 : 0;
+      }
+      if ((m = line.match(RE.pid1)) || (m = line.match(RE.pid2))) {
+        setInputIfIdle("kpInput", m[1]);
+        setInputIfIdle("kiInput", m[2]);
+        setInputIfIdle("kdInput", m[3]);
+        return /^PID/.test(line) ? 1 : 0;
+      }
+      if ((m = line.match(RE.ticks))) {
+        robotState.ticks = [parseInt(m[1], 10), parseInt(m[2], 10)];
+        pushHistSample();
+        return 1;
+      }
+      if ((m = line.match(RE.sugg))) {
+        $("trimSugg").textContent = m[1];
+        $("btnApplyTrimSugg").disabled = !link || isBusy;
+        return 1;
+      }
+
+      if ((m = line.match(RE.motorHdr))) { curMotorIdx = parseInt(m[1], 10) - 1; motorParsed[curMotorIdx].state = m[2].trim(); refreshMotorDisplay(); return 0; }
+      if ((m = line.match(RE.motorCmd)) && curMotorIdx >= 0) { motorParsed[curMotorIdx].cmd = m[1]; refreshMotorDisplay(); return 0; }
+      if ((m = line.match(RE.motorSpd)) && curMotorIdx >= 0) { motorParsed[curMotorIdx].tps = m[1]; motorParsed[curMotorIdx].rpm = m[2]; refreshMotorDisplay(); return 0; }
+      if ((m = line.match(RE.driver))) { $("drvInfo").textContent = m[1].trim(); return 0; }
+
+      if ((m = line.match(RE.gripHdr))) {
+        const st = m[1];
+        const cls = (st === "OUVERTE") ? "ok" : ((st === "FERMEE") ? "warn" : "");
+        setBadge($("gripBadge"), `Pince : ${st}`, cls);
+        $("gripMaskSelect").value = (m[2] === "1+2") ? "all" : m[2];
+        return 0;
+      }
+      if ((m = line.match(RE.gripSrv))) {
+        const id = parseInt(m[1], 10);
+        servoCfg[id] = {
+          deg: parseInt(m[2], 10),
+          us: parseInt(m[3], 10),
+          attached: (m[4] === "ACTIF"),
+          open: parseInt(m[5], 10),
+          close: parseInt(m[6], 10)
+        };
+        if (parseInt($("servoSel").value, 10) === id) refreshServoInputs();
+        return 0;
+      }
+
+      if ((m = line.match(RE.battVolt))) {
+        lastBattMv = parseInt(m[1], 10);
+        setBadge($("battBadge"), `Bat : ${(lastBattMv / 1000).toFixed(2)}V`, lastBattMv < 3300 ? "err" : "ok");
+        return 0;
+      }
+      if ((m = line.match(RE.battSoc))) {
+        const soc = parseInt(m[1], 10);
+        const vTxt = lastBattMv ? `${(lastBattMv / 1000).toFixed(2)}V · ` : "";
+        setBadge($("battBadge"), `Bat : ${vTxt}${soc}%`, (soc < 15 || (lastBattMv && lastBattMv < 3300)) ? "err" : "ok");
+        return 0;
+      }
+      if (RE.battLow.test(line)) {
+        $("battBadge").className = "badge err";
+        return 0;
+      }
+
+      return 0;
+    }
+
+    function onRxText(text) {
+      const combined = rxCarry + text;
+      const parts = combined.split("\n");
+      rxCarry = parts.pop();
+      for (const raw of parts) {
+        const line = raw.replace(/\r/g, "").replace(/^(?:> )+/, "").trimEnd();
+        if (line.length === 0) continue;
+        const kind = parseShellLine(line);
+        const hide = $("chkHideTlm").checked && (kind === 1 && performance.now() < hideUntil);
+        if (!hide) {
+          let cls = "c-ok";
+          if (/Erreur|ERREUR|Arret securise|inconnue|ECHEC|ATTENTION/.test(line)) cls = "c-err";
+          else if (/\[POWER\]|\[BATTERY\]|\[MOTOR\] Attention/.test(line)) cls = "c-sys";
+          con(line, cls);
+        }
+      }
+    }
+
+    function commitLidarScan(scanObj) {
+      if (!scanObj || $("chkLidarPause").checked) return;
+      const pts = scanObj.pts.filter(Boolean);
+      if (pts.length === 0) return;
+      lidarState.prevPts = lidarState.currentPts;
+      lidarState.currentPts = pts;
+      lidarState.scanId = scanObj.id;
+      if (scanObj.periodMs > 0) lidarState.periodMs = scanObj.periodMs;
+      lidarState.lastScanPts = pts.length;
+      renderArenaCanvas();
+      updateLidarAndPoseUi();
+    }
+
+    function handleLidarPacket(pkt) {
+      if (pkt.length < 2) return;
+      const kind = pkt[1];
+      const dv = new DataView(pkt.buffer, pkt.byteOffset + 2, pkt.byteLength - 2);
+
+      if (kind === 0x02 && dv.byteLength >= 24) {
+        lidarState.running = dv.getUint8(0) !== 0;
+        lidarState.autoSpeed = dv.getUint8(2) !== 0;
+        lidarState.pwr5v = dv.getUint8(3) !== 0;
+        lidarState.duty = dv.getUint16(4, true);
+        const pMs = dv.getUint16(6, true);
+        if (pMs > 0) lidarState.periodMs = pMs;
+        lidarState.targetPeriodMs = dv.getUint16(8, true);
+        lidarState.lastScanPts = dv.getUint16(10, true);
+        lidarState.validPkts = dv.getUint32(12, true);
+        lidarState.rejectedPkts = dv.getUint32(16, true);
+        lidarState.uartErr = dv.getUint32(20, true);
+
+        setInputIfIdle("lidarPwmInput", lidarState.duty);
+
+        if (dv.byteLength >= 32) {
+          lastBinaryPoseMs = performance.now();
+          const xMm = dv.getInt16(24, true);
+          const yMm = dv.getInt16(26, true);
+          const thetaDeg = dv.getInt16(28, true) / 100.0;
+          const moving = dv.getUint8(30) !== 0;
+          setOdomPose(xMm, yMm, thetaDeg, robotState.odom.distMm, moving);
+        } else {
+          updateLidarAndPoseUi();
+        }
+        return;
+      }
+
+      if (kind === 0x01 && dv.byteLength >= 10) {
+        const scanId = dv.getUint16(0, true);
+        const totalPts = dv.getUint16(2, true);
+        const startIdx = dv.getUint16(4, true);
+        const chunkPts = dv.getUint8(6);
+        const periodMs = dv.getUint16(8, true);
+        if (dv.byteLength < 10 + chunkPts * 4 || totalPts === 0) return;
+
+        if (!lidarState.rxScan || lidarState.rxScan.id !== scanId) {
+          if (lidarState.rxScan && lidarState.rxScan.received >= Math.max(8, Math.floor(lidarState.rxScan.total * 0.6))) {
+            commitLidarScan(lidarState.rxScan);
+          }
+          lidarState.rxScan = { id: scanId, total: totalPts, periodMs, pts: new Array(totalPts), received: 0 };
+        }
+
+        const rx = lidarState.rxScan;
+        if (periodMs > 0) rx.periodMs = periodMs;
+        for (let i = 0; i < chunkPts; i++) {
+          const idx = startIdx + i;
+          if (idx >= rx.total) continue;
+          const a = dv.getUint16(10 + i * 4, true) / 100.0;
+          const d = dv.getUint16(12 + i * 4, true);
+          if (!rx.pts[idx]) rx.received++;
+          rx.pts[idx] = { a, d };
+        }
+        if (rx.received >= rx.total) {
+          commitLidarScan(rx);
+          lidarState.rxScan = null;
+        }
+      }
+    }
+
+    /* =====================================================================
+     * Requêtes Haut Niveau (odom, move, turn, navigation cible, essai droit)
+     * ===================================================================== */
+    const DONE_MOVE = /Trajet termine|Arret securise|Erreur|Distance nulle/;
+    const DONE_TURN = /Rotation terminee|Arret securise|Erreur|Angle nul/;
+    const wrapDeg = (a) => ((((a + 180) % 360) + 360) % 360) - 180;
+
+    async function readOdom(silent = false) {
+      const p = waitLine(RE.pose, 2500);
+      await sendCmd("odom", { silent });
+      const m = await p;
+      return {
+        xMm: parseFloat(m[1]),
+        yMm: parseFloat(m[2]),
+        thetaDeg: parseFloat(m[3])
+      };
+    }
+
+    async function readConfig() {
+      if (!link || isBusy) return;
+      sendCmd("trim");
+      sendCmd("bias");
+      sendCmd("pid");
+      sendCmd("servo status");
+      try { await readOdom(); } catch (e) { con(`Lecture 'odom' : ${e.message}`, "c-sys"); }
+    }
+
+    async function doMove(mm, speed) {
+      const p = waitLine(DONE_MOVE, 4000 + Math.abs(mm) * 25);
+      await sendCmd(`move ${Math.round(mm)} ${speed}`);
+      const m = await p;
+      if (!/Trajet termine|Distance nulle/.test(m[0])) throw new Error(m.input || m[0]);
+    }
+
+    async function doTurn(deg, speed) {
+      const p = waitLine(DONE_TURN, 4000 + Math.abs(deg) * 60);
+      await sendCmd(`turn ${Math.round(deg)} ${speed}`);
+      const m = await p;
+      if (!/Rotation terminee|Angle nul/.test(m[0])) throw new Error(m.input || m[0]);
+    }
+
+    async function goToTarget() {
+      if (!robotState.targetArena || goBusy || !link || isBusy) return;
+      goBusy = true;
+      updateUiState();
+      const speed = clampInt($("mvSpeed").value, 1, 1000);
+      const st = (t) => { $("goStatus").textContent = t; };
+      const tgt = robotState.targetArena;
+
+      try {
+        for (let pass = 0; pass < 2; pass++) {
+          const rawOdom = await readOdom(true);
+          const poseA = odomToArena(getStartPose(), rawOdom);
+          const dx = tgt.xMm - poseA.xMm;
+          const dy = tgt.yMm - poseA.yMm;
+          const dist = Math.hypot(dx, dy);
+          if (dist < 25) break;
+
+          const desiredDeg = (Math.atan2(dy, dx) * 180) / Math.PI;
+          const ang = wrapDeg(desiredDeg - poseA.headingDeg);
+          if (Math.abs(ang) >= 3) {
+            st(`Passe ${pass + 1} : rotation ${ang.toFixed(0)}\u00B0`);
+            await doTurn(ang * robotState.turnSign, speed);
+            const rawAfter = await readOdom(true);
+            const dth = wrapDeg(rawAfter.thetaDeg - rawOdom.thetaDeg);
+            if (Math.abs(dth) > 10 && Math.sign(dth) !== Math.sign(ang)) {
+              robotState.turnSign = -robotState.turnSign;
+              con(`Sens 'turn' inverse vs cap odom : correction automatique (turnSign=${robotState.turnSign}).`, "c-sys");
+              continue;
+            }
+          }
+
+          const rawReady = await readOdom(true);
+          const poseReady = odomToArena(getStartPose(), rawReady);
+          const d2 = Math.hypot(tgt.xMm - poseReady.xMm, tgt.yMm - poseReady.yMm);
+          st(`Passe ${pass + 1} : avance ${d2.toFixed(0)} mm`);
+          await doMove(d2, speed);
+        }
+
+        const rawFinal = await readOdom(true);
+        const arenaFinal = odomToArena(getStartPose(), rawFinal);
+        const errOdom = Math.hypot(tgt.xMm - arenaFinal.xMm, tgt.yMm - arenaFinal.yMm);
+        let msg = `Arrive (odom) : erreur ${errOdom.toFixed(0)} mm.`;
+        if (robotState.trueOdom) {
+          const trueA = odomToArena(getStartPose(), robotState.trueOdom);
+          msg += ` Erreur reelle (sim) : ${Math.hypot(tgt.xMm - trueA.xMm, tgt.yMm - trueA.yMm).toFixed(0)} mm.`;
+        }
+        st(msg);
+      } catch (e) {
+        st(`Interrompu : ${e.message || e}`);
+      } finally {
+        goBusy = false;
         updateUiState();
       }
     }
 
+    async function straightRun() {
+      if (!link || isBusy) return;
+      const L = clampInt($("stLen").value, 100, 5000);
+      const v = clampInt($("stSpeed").value, 1, 1000);
+      $("btnStraightRun").disabled = true;
+      try {
+        await sendCmd("odom reset");
+        if (sim) sim.resetTrue();
+        resetArenaPathToStart();
+        await doMove(L, v);
+        const o = await readOdom();
+        let msg = `Fin essai ${L} mm -> odom : X=${o.xMm.toFixed(0)} mm, Y=${o.yMm.toFixed(0)} mm, cap=${o.thetaDeg.toFixed(1)}\u00B0.`;
+        if (robotState.trueOdom) {
+          msg += ` Derive reelle (sim) : ${robotState.trueOdom.yMm.toFixed(0)} mm.`;
+          $("stDrift").value = String(Math.round(robotState.trueOdom.yMm));
+        }
+        con(msg, "c-sys");
+      } catch (e) {
+        con(`Essai interrompu : ${e.message || e}`, "c-err");
+      } finally {
+        updateUiState();
+      }
+    }
+
+    function straightCalc() {
+      const L = Number($("stLen").value) || 1500;
+      const drift = Number($("stDrift").value) || 0;
+      const W = Number($("stTrack").value) || 104;
+      const cur = parseFloat($("biasInput").value) || 0;
+      const delta = ((2 * drift * W) / (L * L)) * 1000;
+      const nb = Math.max(-200, Math.min(200, Math.round((cur + delta) * 10) / 10));
+      $("stBiasResult").textContent = `${nb.toFixed(1)} \u2030 (\u0394 ${delta >= 0 ? "+" : ""}${delta.toFixed(2)})`;
+      $("btnStraightApply").disabled = false;
+      $("btnStraightApply").dataset.val = nb.toFixed(1);
+    }
+
+    /* =====================================================================
+     * Teleoperation clavier / pave
+     * ===================================================================== */
+    const keys = { f: false, b: false, l: false, r: false };
+    let lastTeleKey = "";
+
+    function teleUpdate() {
+      if (!link || isBusy) return;
+      const v = Number($("teleSpeed").value) || 0;
+      const fwd = (keys.f ? 1 : 0) - (keys.b ? 1 : 0);
+      const rot = (keys.l ? 1 : 0) - (keys.r ? 1 : 0);
+      let cmds;
+      if (fwd === 0 && rot === 0) {
+        cmds = ["stop"];
+      } else if (rot === 0) {
+        cmds = [$("teleMode").value === "pid" ? `cruise ${fwd * v}` : `motor all ${fwd * v}`];
+      } else {
+        let right, left;
+        if (fwd === 0) { right = rot * v; left = -rot * v; }
+        else { right = fwd * v * (rot > 0 ? 1 : 0.4); left = fwd * v * (rot > 0 ? 0.4 : 1); }
+        cmds = [`motor 1 ${Math.round(right)}`, `motor 2 ${Math.round(-left)}`];
+      }
+      const key = cmds.join("|");
+      if (key === lastTeleKey) return;
+      lastTeleKey = key;
+      for (const c of cmds) sendCmd(c);
+      document.querySelectorAll(".pad button[data-k]").forEach((b) => {
+        b.classList.toggle("on", Boolean(keys[b.dataset.k]));
+      });
+    }
+
+    function estop() {
+      for (const k in keys) keys[k] = false;
+      lastTeleKey = "stop";
+      goBusy = false;
+      rejectAllLineWaiters("STOP demande");
+      document.querySelectorAll(".pad button[data-k]").forEach((b) => b.classList.remove("on"));
+      if (link && !isBusy) sendCmd("stop");
+      updateUiState();
+    }
+
+    const KEYMAP = {
+      ArrowUp: "f", z: "f", w: "f",
+      ArrowDown: "b", s: "b",
+      ArrowLeft: "l", q: "l", a: "l",
+      ArrowRight: "r", d: "r"
+    };
+    function isTypingTarget(e) {
+      const t = e.target;
+      return t && ((t.tagName === "INPUT" && t.type !== "range" && t.type !== "checkbox") || t.tagName === "SELECT" || t.tagName === "TEXTAREA");
+    }
+
+    document.addEventListener("keydown", (e) => {
+      if (isTypingTarget(e)) return;
+      if (e.code === "Space") { e.preventDefault(); estop(); return; }
+      const k = KEYMAP[e.key.length === 1 ? e.key.toLowerCase() : e.key];
+      if (!k) return;
+      e.preventDefault();
+      if (!keys[k]) { keys[k] = true; teleUpdate(); }
+    });
+    document.addEventListener("keyup", (e) => {
+      const k = KEYMAP[e.key.length === 1 ? e.key.toLowerCase() : e.key];
+      if (k && keys[k]) { keys[k] = false; teleUpdate(); }
+    });
+    window.addEventListener("blur", () => {
+      if (Object.values(keys).some(Boolean)) {
+        for (const k in keys) keys[k] = false;
+        teleUpdate();
+      }
+    });
+    document.querySelectorAll(".pad button[data-k]").forEach((b) => {
+      const k = b.dataset.k;
+      if (k === "s") { b.addEventListener("click", estop); return; }
+      b.addEventListener("pointerdown", (e) => {
+        b.setPointerCapture(e.pointerId);
+        keys[k] = true;
+        teleUpdate();
+      });
+      const up = () => { if (keys[k]) { keys[k] = false; teleUpdate(); } };
+      b.addEventListener("pointerup", up);
+      b.addEventListener("pointercancel", up);
+    });
+
+    /* =====================================================================
+     * Simulation locale sur terrain 3 m x 2 m (avec LiDAR + canettes)
+     * ===================================================================== */
+    class SimRobot {
+      constructor() {
+        this.trim = FW.TRIM_DEFAULT;
+        this.bias = FW.BIAS_DEFAULT;
+        this.pid = [...FW.PID_DEFAULT];
+        this.trueScale = [0.9972, 1.0028];  // Leger biais physique (~ -5.6 permille ideal -> legere derive droite avec -4.4)
+        this.gain = [0.92, 1.08];           // Equilibre vers trim = -160
+        this.maxTps = 2200;
+        this.mode = "idle";
+        this.raw = [0, 0];
+        this.cans = [
+          { xMm: 950,  yMm: 1450, rMm: 33, col: "R" },
+          { xMm: 1950, yMm: 600,  rMm: 33, col: "V" },
+          { xMm: 2250, yMm: 1550, rMm: 33, col: "R" },
+          { xMm: 700,  yMm: 450,  rMm: 33, col: "V" }
+        ];
+        this.lidarActive = false;
+        this.lidarPeriodMs = 200;
+        this.scanSeq = 0;
+        this.resetOdom();
+        this.resetTrue();
+        this.lastStepMs = performance.now();
+        this.iv = setInterval(() => this.step(), 20);
+        this.scanIv = setInterval(() => this.emitScan(), 250);
+      }
+      resetOdom() {
+        this.o = { xMm: 0, yMm: 0, thetaRad: 0, distMm: 0 };
+        this.fwdTicks = [0, 0];
+        robotState.odom = { xMm: 0, yMm: 0, thetaDeg: 0, distMm: 0, moving: false };
+      }
+      resetTrue() {
+        this.tp = { xMm: 0, yMm: 0, thetaRad: 0 };
+        robotState.trueOdom = { xMm: 0, yMm: 0, thetaDeg: 0 };
+        const ta = odomToArena(getStartPose(), robotState.trueOdom);
+        robotState.truePath = [{ xMm: ta.xMm, yMm: ta.yMm }];
+      }
+      ws(i) { return i === 0 ? 1 + 0.0005 * this.bias : 1 - 0.0005 * this.bias; }
+      out(s) { setTimeout(() => onRxText(s), 0); }
+      close() { clearInterval(this.iv); clearInterval(this.scanIv); }
+
+      dutyToTps(cmd, i) {
+        const a = Math.abs(cmd);
+        if (a === 0) return 0;
+        const eff = FW.MIN_DUTY + (a * (1000 - FW.MIN_DUTY)) / 1000;
+        return Math.sign(cmd) * Math.max(0, (eff - 450) / 550) * this.maxTps * this.gain[i];
+      }
+
+      integrate(p, ds0, ds1, countDist) {
+        const ds = 0.5 * (ds0 + ds1);
+        const dth = (ds0 - ds1) / FW.TRACK_MM;
+        const mid = p.thetaRad + 0.5 * dth;
+        p.xMm += ds * Math.cos(mid);
+        p.yMm += ds * Math.sin(mid);
+        p.thetaRad = Math.atan2(Math.sin(p.thetaRad + dth), Math.cos(p.thetaRad + dth));
+        if (countDist) p.distMm += Math.abs(ds);
+      }
+
+      step() {
+        const now = performance.now();
+        const dt = Math.min(0.1, (now - this.lastStepMs) / 1000);
+        this.lastStepMs = now;
+
+        let fwdTps = [0, 0];
+        if (this.mode === "raw") {
+          fwdTps = [this.dutyToTps(this.raw[0], 0), -this.dutyToTps(this.raw[1], 1)];
+        } else if (this.mode === "traj") {
+          const tr = this.traj;
+          const base = (tr.speed / 1000) * this.maxTps * 0.9;
+          let k = 1;
+          if (tr.targetMm > 0) {
+            const done = Math.abs(this.fwdTicks[0] - tr.startTicks[0]) * MM_PER_TICK * this.ws(0);
+            const rem = tr.targetMm - done;
+            if (rem <= 0) { this.finishTraj(); return; }
+            k = Math.max(0.25, Math.min(1, rem / 250));
+          }
+          fwdTps = [(tr.dir[0] * base * k) / this.ws(0), (tr.dir[1] * base * k) / this.ws(1)];
+        }
+
+        if (!fwdTps[0] && !fwdTps[1]) return;
+        for (let i = 0; i < 2; i++) this.fwdTicks[i] += fwdTps[i] * dt;
+
+        this.integrate(this.o, fwdTps[0] * dt * MM_PER_TICK * this.ws(0), fwdTps[1] * dt * MM_PER_TICK * this.ws(1), true);
+        this.integrate(this.tp, fwdTps[0] * dt * MM_PER_TICK * this.trueScale[0], fwdTps[1] * dt * MM_PER_TICK * this.trueScale[1], false);
+
+        robotState.trueOdom = {
+          xMm: this.tp.xMm,
+          yMm: this.tp.yMm,
+          thetaDeg: (this.tp.thetaRad * 180) / Math.PI
+        };
+        const ta = odomToArena(getStartPose(), robotState.trueOdom);
+        const lastT = robotState.truePath[robotState.truePath.length - 1];
+        if (!lastT || Math.hypot(ta.xMm - lastT.xMm, ta.yMm - lastT.yMm) >= 12) {
+          robotState.truePath.push({ xMm: ta.xMm, yMm: ta.yMm });
+          if (robotState.truePath.length > 600) robotState.truePath.shift();
+        }
+        setOdomPose(this.o.xMm, this.o.yMm, (this.o.thetaRad * 180) / Math.PI, this.o.distMm, true);
+      }
+
+      startTraj(dir, targetMm, speed, kind) {
+        this.mode = "traj";
+        this.traj = { dir, targetMm, speed, kind, startTicks: [...this.fwdTicks] };
+      }
+
+      finishTraj() {
+        const tr = this.traj;
+        this.mode = "idle";
+        const t0 = Math.round(this.fwdTicks[0] - tr.startTicks[0]);
+        const t1 = Math.round(this.fwdTicks[1] - tr.startTicks[1]);
+        if (tr.kind === "turn") {
+          const deg = ((Math.abs(t0) * MM_PER_TICK) / (FW.TRACK_MM / 2)) * (180 / Math.PI);
+          this.out(`\r\n[MOTOR] Rotation terminee : ${deg.toFixed(1)} deg (M1: ${t0} ticks, M2: ${t1} ticks)\r\n`);
+        } else {
+          this.out(`\r\n[MOTOR] Trajet termine : ${(Math.abs(t0) * MM_PER_TICK * this.ws(0)).toFixed(1)} mm (M1: ${t0} ticks, M2: ${t1} ticks)\r\n`);
+        }
+      }
+
+      emitScan() {
+        if (!this.lidarActive) return;
+        const start = getStartPose();
+        const trueArena = odomToArena(start, {
+          xMm: this.tp.xMm, yMm: this.tp.yMm, thetaDeg: (this.tp.thetaRad * 180) / Math.PI
+        });
+        const off = parseInt($("lidarRotSelect").value, 10) || 0;
+        const pts = [];
+        for (let a = 0; a < 360; a += 2) {
+          const ang = trueArena.headingRad - (((a + off) * Math.PI) / 180);
+          const c = Math.cos(ang), s = Math.sin(ang);
+          let best = 6000;
+          const candidates = [
+            (ARENA_W_MM - trueArena.xMm) / c,
+            (0 - trueArena.xMm) / c,
+            (ARENA_H_MM - trueArena.yMm) / s,
+            (0 - trueArena.yMm) / s
+          ];
+          for (const t of candidates) if (t > 10 && t < best) best = t;
+          for (const k of this.cans) {
+            const fx = trueArena.xMm - k.xMm, fy = trueArena.yMm - k.yMm;
+            const b = fx * c + fy * s;
+            const q = fx * fx + fy * fy - k.rMm * k.rMm;
+            const disc = b * b - q;
+            if (disc >= 0) {
+              const t = -b - Math.sqrt(disc);
+              if (t > 10 && t < best) best = t;
+            }
+          }
+          pts.push({ a, d: Math.max(80, Math.round(best + (Math.random() - 0.5) * 10)) });
+        }
+        lidarState.running = true;
+        lidarState.pwr5v = true;
+        lidarState.duty = 350;
+        lidarState.periodMs = this.lidarPeriodMs;
+        lidarState.validPkts += 4;
+        commitLidarScan({ id: ++this.scanSeq, periodMs: this.lidarPeriodMs, pts });
+      }
+
+      fmtTrim() {
+        const half = Math.trunc(this.trim / 2);
+        return `${this.trim >= 0 ? "+" : ""}${this.trim}/1000 (M1 x${((1000 - half) / 1000).toFixed(3)}, M2 x${((1000 + this.trim - half) / 1000).toFixed(3)})`;
+      }
+      fmtBias() {
+        return `${this.bias >= 0 ? "+" : ""}${this.bias.toFixed(1)}/1000 (M1 x${this.ws(0).toFixed(4)}, M2 x${this.ws(1).toFixed(4)})`;
+      }
+      odomText() {
+        const o = this.o, s = (v) => (v >= 0 ? "+" : "") + v;
+        const t0 = Math.round(this.fwdTicks[0]), t1 = Math.round(this.fwdTicks[1]);
+        const thDeg = (o.thetaRad * 180) / Math.PI;
+        let r = `\r\n[ODOM] Pose      : X=${o.xMm.toFixed(1)} mm, Y=${o.yMm.toFixed(1)} mm, Cap=${thDeg.toFixed(1)} deg (dist=${o.distMm.toFixed(1)} mm)\r\n`
+          + `[ODOM] Polarite  : M1_cmd_enc=+1, M2_cmd_enc=-1\r\n`
+          + `Trim             : ${this.fmtTrim()}\r\n`
+          + `Biais roues (D/G): ${this.fmtBias()}\r\n`
+          + `PID (Kp/Ki/Kd)   : ${this.pid.map((v) => v.toFixed(2)).join(" / ")}\r\n`
+          + `Ecart encodeurs  : M1=${s(t0)}, M2=${s(t1)} | brut=${s(t0 - t1)} | corr=+0.0%\r\n`;
+        if (Math.abs(t0) > 1000 && Math.abs(t1) > 1000 && this.lastRaw) {
+          const m0 = Math.abs(t0) * this.ws(0), m1 = Math.abs(t1) * this.ws(1);
+          const d = Math.round((1000 * (m0 - m1)) / ((m0 + m1) / 2));
+          if (Math.abs(d) >= 3) r += `Suggestion trim  : trim ${clampInt(this.trim + d, -500, 500)} (delta ${d >= 0 ? "+" : ""}${d})\r\n`;
+        }
+        return r;
+      }
+
+      exec(line) {
+        const a = line.trim().split(/\s+/), c = a[0], n = (i) => Number(a[i]);
+        let o = "";
+        const stopAll = () => { this.mode = "idle"; this.raw = [0, 0]; };
+        switch (c) {
+          case "help":
+            o = "Commandes : motor cruise move turn trim bias odom pid stop brake status reset power battery servo lidar boost\r\n";
+            break;
+          case "motor":
+            if (a[1] === "all") {
+              const v = n(2), half = Math.trunc(this.trim / 2);
+              this.mode = v ? "raw" : "idle"; this.lastRaw = true;
+              this.raw = [Math.round((v * (1000 - half)) / 1000), -Math.round((v * (1000 + this.trim - half)) / 1000)];
+              o = `Moteurs all -> consigne: ${v}\r\n`;
+            } else if (a[1] === "1" || a[1] === "2") {
+              if (this.mode !== "raw") this.raw = [0, 0];
+              this.mode = "raw"; this.lastRaw = true; this.raw[+a[1] - 1] = n(2);
+              o = `Moteur ${a[1]} -> ${n(2)}\r\n`;
+            } else o = "Usage : motor <1|2|all> <-1000..1000>\r\n";
+            break;
+          case "cruise": {
+            const v = n(1);
+            if (!v) { stopAll(); o = "Tous les moteurs arretes\r\n"; break; }
+            this.lastRaw = false; this.startTraj([Math.sign(v), Math.sign(v)], 0, Math.abs(v), "cruise");
+            o = `Croisiere PID+trim -> ${v}/1000\r\n`;
+            break;
+          }
+          case "move": {
+            const d = n(1), sp = n(2) || 500;
+            if (!d) { stopAll(); o = "Distance nulle : moteurs arretes\r\n"; break; }
+            this.lastRaw = false; this.startTraj([Math.sign(d), Math.sign(d)], Math.abs(d), sp, "move");
+            o = `Deplacement : ${d} mm, vitesse ${sp}/1000\r\n`;
+            break;
+          }
+          case "turn": {
+            const d = n(1), sp = n(2) || 500;
+            if (!d) { stopAll(); o = "Angle nul : moteurs arretes\r\n"; break; }
+            const arc = (Math.abs(d) * Math.PI * FW.TRACK_MM) / 360;
+            this.lastRaw = false; this.startTraj([Math.sign(d), -Math.sign(d)], arc, sp, "turn");
+            o = `Rotation : ${d} deg, vitesse ${sp}/1000\r\n`;
+            break;
+          }
+          case "stop": stopAll(); o = "Tous les moteurs arretes\r\n"; break;
+          case "brake": stopAll(); o = "Frein actif sur tous les moteurs\r\n"; break;
+          case "trim":
+            if (a.length > 1) this.trim = clampInt(n(1), -500, 500);
+            o = `[MOTOR] Trim = ${this.fmtTrim()}\r\n`;
+            break;
+          case "bias":
+            if (a.length > 1) this.bias = Math.max(-200, Math.min(200, n(1)));
+            o = `[MOTOR] Biais roues = ${this.fmtBias()}\r\n`;
+            break;
+          case "pid":
+            if (a[1] === "reset") this.pid = [...FW.PID_DEFAULT];
+            else if (a.length === 4) this.pid = [n(1), n(2), n(3)];
+            o = `[MOTOR] PID = Kp:${this.pid[0].toFixed(2)} Ki:${this.pid[1].toFixed(2)} Kd:${this.pid[2].toFixed(2)}\r\n`;
+            break;
+          case "odom":
+            if (a[1] === "reset") { this.resetOdom(); o = "[ODOM] Odometrie et compteurs remis a zero\r\n"; }
+            else o = this.odomText();
+            break;
+          case "status":
+            o = `\r\nDriver            : ACTIF\r\nMoteur 1 : ${this.mode === "idle" ? "ARRET" : "EN MARCHE"}\r\n  Commande : ${this.raw[0]}/1000\r\n  Vitesse  : 0 ticks/s (0 tr/min)\r\nMoteur 2 : ${this.mode === "idle" ? "ARRET" : "EN MARCHE"}\r\n  Commande : ${this.raw[1]}/1000\r\n  Vitesse  : 0 ticks/s (0 tr/min)\r\nOdometrie        : X=${this.o.xMm.toFixed(1)} mm, Y=${this.o.yMm.toFixed(1)} mm, Cap=${((this.o.thetaRad * 180) / Math.PI).toFixed(1)} deg\r\n`;
+            break;
+          case "servo":
+            if (a[1] === "open") o = "[SERVO] Pince : OUVERTE (mask=1+2)\r\n";
+            else if (a[1] === "close") o = "[SERVO] Pince : FERMEE (mask=1+2)\r\n";
+            else if (a[1] === "off") o = "[SERVO] Pince : RELACHEE (mask=1+2)\r\n";
+            else o = `[SERVO] Pince : RELACHEE (mask=1+2)\r\n[SERVO] S1 (PA11) : ${servoCfg[1].deg} deg (1500 us, ACTIF) | Open=${servoCfg[1].open} deg, Close=${servoCfg[1].close} deg\r\n`;
+            break;
+          case "lidar":
+            if (a[1] === "start") { this.lidarActive = true; o = "[LIDAR] Demarre (simulation 5 Hz)\r\n"; }
+            else if (a[1] === "stop") { this.lidarActive = false; lidarState.running = false; updateLidarAndPoseUi(); o = "[LIDAR] Arrete\r\n"; }
+            else if (a[1] === "hz") { this.lidarPeriodMs = Math.round(1000 / Math.max(4, Math.min(10, n(2) || 5))); o = `[LIDAR] Cible = ${n(2)} Hz\r\n`; }
+            else o = `[SIM] LiDAR ${this.lidarActive ? "ACTIF" : "ARRETE"}\r\n`;
+            break;
+          case "battery":
+            o = "Tension cellule : 3880 mV (3.880 V)\r\nNiveau (SOC)    : 78 %\r\n";
+            break;
+          case "power": case "boost":
+            o = "[SIM] Boost 5V actif\r\n";
+            break;
+          default:
+            o = `Commande inconnue : ${c} (tapez 'help')\r\n`;
+        }
+        this.out(`${line}\r\n${o}> `);
+      }
+    }
+
+    function startSim() {
+      clearConsole();
+      resetLidarView();
+      sim = new SimRobot();
+      setLink({
+        mode: "sim",
+        label: "Simulation 3x2 m",
+        sendLine: async (line) => sim.exec(line),
+        close: async () => {
+          sim.close();
+          sim = null;
+          robotState.trueOdom = null;
+          robotState.truePath = [];
+          lidarState.running = false;
+          renderArenaCanvas();
+        }
+      });
+    }
+
+    /* =====================================================================
+     * Systeme OTA BLE complet (STM32G431 & nRF52840)
+     * ===================================================================== */
+    function crc32Ieee(bytes) {
+      let crc = 0xFFFFFFFF;
+      for (let i = 0; i < bytes.length; i++) {
+        crc ^= bytes[i];
+        for (let b = 0; b < 8; b++) crc = (crc & 1) ? ((crc >>> 1) ^ 0xEDB88320) : (crc >>> 1);
+      }
+      return (crc ^ 0xFFFFFFFF) >>> 0;
+    }
+
+    function validateImage(bytes, tgt) {
+      const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+      if (tgt === "stm32") {
+        if (bytes.length < 8 || bytes.length > maxStmSize) {
+          return `Taille invalide pour STM32 (${bytes.length} octets, max ${maxStmSize})`;
+        }
+        const msp = dv.getUint32(0, true);
+        const rst = dv.getUint32(4, true);
+        if ((msp & 0x2FFE0000) !== 0x20000000 || msp < 0x20000400 || msp > 0x20008000) {
+          return `MSP initial invalide (0x${msp.toString(16).padStart(8, "0")})`;
+        }
+        if (rst < STM32_APP_ADDR || rst >= STM32_APP_ADDR + STM32_APP_MAX_DEFAULT || (rst & 1) === 0) {
+          return `Adresse de reset invalide (0x${rst.toString(16).padStart(8, "0")}) — verifiez Informatics.bin (0x08004000)`;
+        }
+        return null;
+      }
+      if (bytes.length < 512 || bytes.length > maxNrfSize) {
+        return `Taille invalide pour nRF52840 (${bytes.length} octets, max ${maxNrfSize})`;
+      }
+      const magic = dv.getUint32(0, true);
+      if (magic !== MCUBOOT_MAGIC) {
+        return `Magic MCUboot absent (0x${magic.toString(16).padStart(8, "0")}, attendu 0x96f3b83d) — utilisez zephyr.signed.bin`;
+      }
+      return null;
+    }
+
+    async function loadFile(file) {
+      if (!file) return;
+      const arr = new Uint8Array(await file.arrayBuffer());
+      const err = validateImage(arr, target);
+      if (err) {
+        fwBytes = null;
+        $("fileInfo").textContent = `Fichier rejete (${target.toUpperCase()}) : ${err}`;
+        addOtaLog(`ERREUR fichier "${file.name}" : ${err}`);
+        updateUiState();
+        return;
+      }
+      fwBytes = arr;
+      fwCrc32 = crc32Ieee(arr);
+      const dv = new DataView(arr.buffer, arr.byteOffset, arr.byteLength);
+      const extra = (target === "stm32") ? `Reset=0x${dv.getUint32(4, true).toString(16).padStart(8, "0")}` : "MCUboot Magic OK";
+      $("fileInfo").textContent = `${file.name} — ${arr.length} o (${(arr.length / 1024).toFixed(1)} Ko) | CRC32=0x${fwCrc32.toString(16).padStart(8, "0").toUpperCase()} | ${extra}`;
+      addOtaLog(`Firmware ${target.toUpperCase()} charge : ${file.name} (${arr.length} octets, CRC32=0x${fwCrc32.toString(16).padStart(8, "0")})`);
+      updateUiState();
+    }
+
+    function updateTargetUi() {
+      const isStm = (target === "stm32");
+      $("btnTargetStm").classList.toggle("active", isStm);
+      $("btnTargetNrf").classList.toggle("active", !isStm);
+      $("dropExpected").textContent = isStm ? "Informatics.bin" : "zephyr.signed.bin";
+      $("targetHint").innerHTML = isStm
+        ? 'Mode <strong>STM32G431</strong> : fichier attendu <code>Informatics.bin</code> (compile pour <code>0x08004000</code>).'
+        : 'Mode <strong>nRF52840</strong> : fichier attendu <code>zephyr.signed.bin</code> (image MCUboot signee).';
+      $("btnFlash").textContent = isStm ? "Flasher la STM32" : "Flasher le nRF52840";
+      $("bleStageLabel").innerHTML = isStm ? "Envoi BLE PC &rarr; nRF52840 (RAM)" : "Envoi BLE + ecriture Flash Slot1 (nRF52840)";
+      $("stage2Label").innerHTML = isStm ? "Programmation UART nRF52840 &rarr; STM32" : "Verification CRC32 &amp; preparation reboot MCUboot";
+    }
+
+    function selectTarget(newTarget) {
+      if (isBusy || target === newTarget) return;
+      target = newTarget;
+      updateTargetUi();
+      fwBytes = null;
+      $("fileInfo").textContent = "Aucun fichier charge pour cette cible.";
+      updateUiState();
+    }
+
+    function waitForOtaNotify(expectedCodes, timeoutMs) {
+      return new Promise((resolve, reject) => {
+        const timer = setTimeout(() => {
+          pendingOtaWaiter = null;
+          reject(new Error(`Timeout notification BLE (${timeoutMs} ms)`));
+        }, timeoutMs);
+        pendingOtaWaiter = (pkt) => {
+          const code = pkt[0];
+          if (code === BLE_EVT_ERROR) {
+            clearTimeout(timer);
+            pendingOtaWaiter = null;
+            reject(new Error(BLE_ERR_MSG[pkt[1]] || `Erreur BLE #${pkt[1]}`));
+            return;
+          }
+          if (expectedCodes.includes(code)) {
+            clearTimeout(timer);
+            pendingOtaWaiter = null;
+            resolve(pkt);
+          }
+        };
+      });
+    }
+
     async function flashFirmware() {
-      if (!fwBytes || !ctrlChar || !dataChar || isBusy) return;
+      if (!fwBytes || !link || link.mode !== "ble" || !link.ctrlChar || !link.dataChar || isBusy) return;
+      const { ctrlChar, dataChar } = link;
       isBusy = true;
       updateUiState();
 
@@ -708,22 +2615,19 @@
       const beginOp = isStm ? BLE_CMD_BEGIN : BLE_CMD_NRF_BEGIN;
       const commitOp = isStm ? BLE_CMD_COMMIT : BLE_CMD_NRF_COMMIT;
 
-      $("bleProg").value = 0;
-      $("stmProg").value = 0;
-      $("blePctLabel").textContent = "0%";
-      $("stmPctLabel").textContent = "0%";
+      $("bleProg").value = 0; $("stmProg").value = 0;
+      $("blePctLabel").textContent = "0%"; $("stmPctLabel").textContent = "0%";
       setBadge($("otaBadge"), "Envoi BLE...", "warn");
 
       try {
-        await readCtrlInfo();
-
+        await readCtrlInfo(ctrlChar);
         const beginBuf = new ArrayBuffer(9);
         const beginDv = new DataView(beginBuf);
         beginDv.setUint8(0, beginOp);
         beginDv.setUint32(1, fwBytes.length, true);
         beginDv.setUint32(5, fwCrc32, true);
 
-        const beginWait = waitForNotify([BLE_EVT_BEGIN_ACK], 6000);
+        const beginWait = waitForOtaNotify([BLE_EVT_BEGIN_ACK], 6000);
         await ctrlChar.writeValueWithResponse(beginBuf);
         const beginAck = await beginWait;
         const ackMax = new DataView(beginAck.buffer, beginAck.byteOffset, beginAck.byteLength).getUint16(2, true);
@@ -731,30 +2635,22 @@
         const burstLen = isStm ? 14 : 16;
         const canWwr = typeof dataChar.writeValueWithoutResponse === "function";
 
-        addLog(`Debut transfert BLE vers ${isStm ? "STM32" : "nRF52840"} (${fwBytes.length} octets, blocs de ${effChunkCap} o)...`);
-
+        addOtaLog(`Debut transfert BLE vers ${isStm ? "STM32" : "nRF52840"} (${fwBytes.length} o, blocs de ${effChunkCap} o)...`);
         const t0 = performance.now();
-        let offset = 0;
-        let pktIdx = 0;
-        let lastUiPct = -1;
+        let offset = 0, pktIdx = 0, lastUiPct = -1;
 
         while (offset < fwBytes.length) {
           const n = Math.min(effChunkCap, fwBytes.length - offset);
           const pkt = new Uint8Array(4 + n);
           new DataView(pkt.buffer).setUint32(0, offset, true);
           pkt.set(fwBytes.subarray(offset, offset + n), 4);
-
           const isLast = (offset + n) >= fwBytes.length;
           const needRsp = !canWwr || isLast || ((pktIdx % burstLen) === (burstLen - 1));
-          if (needRsp) {
-            await dataChar.writeValueWithResponse(pkt);
-          } else {
-            await dataChar.writeValueWithoutResponse(pkt);
-          }
+          if (needRsp) await dataChar.writeValueWithResponse(pkt);
+          else await dataChar.writeValueWithoutResponse(pkt);
 
           offset += n;
           pktIdx++;
-
           const pct = Math.floor((offset * 100) / fwBytes.length);
           if (pct !== lastUiPct) {
             lastUiPct = pct;
@@ -765,15 +2661,15 @@
 
         const dtBleSec = (performance.now() - t0) / 1000;
         const kbps = (fwBytes.length / 1024 / Math.max(dtBleSec, 0.001)).toFixed(1);
-        addLog(`Envoi BLE termine en ${dtBleSec.toFixed(2)} s (${kbps} Ko/s). Finalisation ${isStm ? "STM32" : "MCUboot"}...`);
+        addOtaLog(`Envoi BLE termine en ${dtBleSec.toFixed(2)} s (${kbps} Ko/s). Finalisation ${isStm ? "STM32" : "MCUboot"}...`);
         setBadge($("otaBadge"), isStm ? "Flashage STM32..." : "Validation Slot1...", "warn");
 
         const tStage2 = performance.now();
-        const commitWait = waitForNotify([BLE_EVT_COMMIT_ACCEPTED], 5000);
+        const commitWait = waitForOtaNotify([BLE_EVT_COMMIT_ACCEPTED], 5000);
         await ctrlChar.writeValueWithResponse(new Uint8Array([commitOp]));
         await commitWait;
 
-        const doneWait = waitForNotify([BLE_EVT_FLASH_DONE], 60000);
+        const doneWait = waitForOtaNotify([BLE_EVT_FLASH_DONE], 60000);
         const donePkt = await doneWait;
         const dtStage2 = ((performance.now() - tStage2) / 1000).toFixed(2);
         const dtTotal = ((performance.now() - t0) / 1000).toFixed(2);
@@ -784,103 +2680,274 @@
           $("stmProg").value = 100;
           $("stmPctLabel").textContent = "100%";
           setBadge($("otaBadge"), `Succes (${dtTotal} s)`, "ok");
-          if (isStm) {
-            addLog(`SUCCES STM32 en ${dtTotal} s (BLE ${dtBleSec.toFixed(2)} s + UART ${dtStage2} s) : ${msg}`);
-          } else {
-            addLog(`SUCCES nRF52840 en ${dtTotal} s : image validee en Slot1. Le nRF52840 redemarre (~5-10 s pour le swap MCUboot), puis vous pourrez le reconnecter.`);
-          }
+          addOtaLog(isStm
+            ? `SUCCES STM32 en ${dtTotal} s (BLE ${dtBleSec.toFixed(2)} s + UART ${dtStage2} s) : ${msg}`
+            : `SUCCES nRF52840 en ${dtTotal} s : image validee en Slot1. Reconnexion apres reboot (~5-10 s).`);
         } else {
           setBadge($("otaBadge"), "Echec", "err");
-          addLog(`ECHEC : ${msg}`);
+          addOtaLog(`ECHEC : ${msg}`);
         }
       } catch (e) {
         setBadge($("otaBadge"), "Erreur", "err");
-        addLog(`ERREUR OTA : ${e.message || e}`);
-        try {
-          if (ctrlChar) {
-            await ctrlChar.writeValueWithResponse(new Uint8Array([BLE_CMD_ABORT]));
-          }
-        } catch (_) {}
+        addOtaLog(`ERREUR OTA : ${e.message || e}`);
+        try { if (ctrlChar) await ctrlChar.writeValueWithResponse(new Uint8Array([BLE_CMD_ABORT])); } catch (_) {}
       } finally {
         isBusy = false;
         updateUiState();
       }
     }
 
+    /* =====================================================================
+     * Cablage des interactions & Filtre d'onglets
+     * ===================================================================== */
     if (!navigator.bluetooth) {
       $("btWarn").style.display = "block";
-      $("btnConnect").disabled = true;
     }
 
-    updateTargetUi();
-    $("btnConnect").addEventListener("click", connectBle);
-    $("btnDisconnect").addEventListener("click", () => device && device.gatt.disconnect());
-    $("btnTargetStm").addEventListener("click", () => selectTarget("stm32"));
-    $("btnTargetNrf").addEventListener("click", () => selectTarget("nrf52"));
-    $("btnFlash").addEventListener("click", flashFirmware);
-    $("btnClearStmLog").addEventListener("click", clearStmLog);
+    document.querySelectorAll(".view-tab").forEach((tab) => {
+      tab.addEventListener("click", () => {
+        document.querySelectorAll(".view-tab").forEach((t) => t.classList.remove("active"));
+        tab.classList.add("active");
+        const v = tab.dataset.view;
+        const showDrive = (v === "all" || v === "drive");
+        const showTune = (v === "all" || v === "tune");
+        const showOta = (v === "all" || v === "ota");
+
+        $("colLeft").classList.toggle("is-hidden", v === "ota");
+        $("colMain").classList.toggle("is-hidden", v === "ota");
+
+        document.querySelectorAll(".sec-drive").forEach((el) => {
+          const visible = el.classList.contains("sec-tune") ? (showDrive || showTune) : showDrive;
+          el.classList.toggle("is-hidden", !visible);
+        });
+        document.querySelectorAll(".sec-tune").forEach((el) => {
+          const visible = el.classList.contains("sec-drive") ? (showDrive || showTune) : showTune;
+          el.classList.toggle("is-hidden", !visible);
+        });
+        $("secOta").classList.toggle("is-hidden", !showOta);
+        renderArenaCanvas();
+        drawChart();
+      });
+    });
+
+    $("btnBle").addEventListener("click", connectBle);
+    $("btnSim").addEventListener("click", startSim);
+    $("btnDisconnect").addEventListener("click", disconnectLink);
+    $("btnEstop").addEventListener("click", estop);
+
+    $("teleSpeed").addEventListener("input", () => { $("teleSpeedBadge").textContent = $("teleSpeed").value; });
+
+    const wheelTimers = {};
+    for (const i of [1, 2]) {
+      $(`m${i}Slider`).addEventListener("input", () => {
+        $(`m${i}ValBadge`).textContent = $(`m${i}Slider`).value;
+        if ($("chkWheelsLive").checked && link && !isBusy) {
+          clearTimeout(wheelTimers[i]);
+          wheelTimers[i] = setTimeout(() => sendCmd(`motor ${i} ${$(`m${i}Slider`).value}`), 120);
+        }
+      });
+    }
+    $("btnWheelsSend").addEventListener("click", () => {
+      sendCmd(`motor 1 ${$("m1Slider").value}`);
+      sendCmd(`motor 2 ${$("m2Slider").value}`);
+    });
+    $("btnWheelsZero").addEventListener("click", () => {
+      for (const i of [1, 2]) { $(`m${i}Slider`).value = "0"; $(`m${i}ValBadge`).textContent = "0"; }
+      sendCmd("stop");
+    });
+    $("btnStatus").addEventListener("click", () => sendCmd("status"));
+
+    $("btnMove").addEventListener("click", () => {
+      doMove(Number($("mvDist").value) || 0, clampInt($("mvSpeed").value, 1, 1000))
+        .then(() => readOdom(true))
+        .catch((e) => con(e.message || String(e), "c-err"));
+    });
+    $("btnTurn").addEventListener("click", () => {
+      doTurn(Number($("tnAng").value) || 0, clampInt($("mvSpeed").value, 1, 1000))
+        .then(() => readOdom(true))
+        .catch((e) => con(e.message || String(e), "c-err"));
+    });
+    $("btnOdomRead").addEventListener("click", () => sendCmd("odom"));
+    $("btnOdomReset").addEventListener("click", async () => {
+      robotState.odom = { xMm: 0, yMm: 0, thetaDeg: 0, distMm: 0, moving: false };
+      robotState.hist = [];
+      await sendCmd("odom reset");
+      if (sim) sim.resetTrue();
+      resetArenaPathToStart();
+      drawChart();
+    });
+
+    /* Pince / Servos */
+    function clampDeg(v) { return clampInt(v, 0, 180); }
+    function sendCurrentServoAngle(deg) {
+      const a = clampDeg(deg);
+      $("servoSlider").value = String(a);
+      $("servoAngleInput").value = String(a);
+      sendCmd(`servo ${$("servoSel").value} ${a}`);
+    }
+    function sendCurrentServoCfg() {
+      const id = parseInt($("servoSel").value, 10) || 1;
+      const o = clampDeg($("servoOpenInput").value);
+      const c = clampDeg($("servoCloseInput").value);
+      $("servoOpenInput").value = String(o);
+      $("servoCloseInput").value = String(c);
+      servoCfg[id].open = o;
+      servoCfg[id].close = c;
+      sendCmd(`servo cfg ${id} ${o} ${c}`);
+    }
+    $("btnGripOpen").addEventListener("click", () => sendCmd("servo open"));
+    $("btnGripClose").addEventListener("click", () => sendCmd("servo close"));
+    $("btnGripOff").addEventListener("click", () => sendCmd("servo off"));
+    $("btnGripStatus").addEventListener("click", () => sendCmd("servo status"));
+    $("gripMaskSelect").addEventListener("change", () => sendCmd(`servo grip ${$("gripMaskSelect").value}`));
+    $("servoSel").addEventListener("change", refreshServoInputs);
+    $("servoSlider").addEventListener("input", () => { $("servoAngleInput").value = $("servoSlider").value; });
+    $("servoSlider").addEventListener("change", () => sendCurrentServoAngle($("servoSlider").value));
+    $("servoAngleInput").addEventListener("input", () => { $("servoSlider").value = String(clampDeg($("servoAngleInput").value)); });
+    $("btnServoMinus").addEventListener("click", () => sendCurrentServoAngle(Number($("servoAngleInput").value) - 5));
+    $("btnServoPlus").addEventListener("click", () => sendCurrentServoAngle(Number($("servoAngleInput").value) + 5));
+    $("btnServoGo").addEventListener("click", () => sendCurrentServoAngle($("servoAngleInput").value));
+    $("btnServoTestOpen").addEventListener("click", () => sendCmd(`servo open ${$("servoSel").value}`));
+    $("btnServoTestClose").addEventListener("click", () => sendCmd(`servo close ${$("servoSel").value}`));
+    $("btnServoSetOpen").addEventListener("click", () => { $("servoOpenInput").value = String(clampDeg($("servoAngleInput").value)); sendCurrentServoCfg(); });
+    $("btnServoSetClose").addEventListener("click", () => { $("servoCloseInput").value = String(clampDeg($("servoAngleInput").value)); sendCurrentServoCfg(); });
+    $("btnServoSaveCfg").addEventListener("click", sendCurrentServoCfg);
+
+    /* Correcteurs & Assistant */
+    function applyTrimValue(v) {
+      const t = clampInt(v, -500, 500);
+      $("trimInput").value = String(t);
+      sendCmd(`trim ${t}`);
+    }
+    function applyBiasValue(v) {
+      const b = Math.max(-200, Math.min(200, Math.round((parseFloat(v) || 0) * 10) / 10));
+      $("biasInput").value = b.toFixed(1);
+      sendCmd(`bias ${b.toFixed(1)}`);
+    }
+    $("btnApplyTrim").addEventListener("click", () => applyTrimValue($("trimInput").value));
+    $("btnTrimMinus").addEventListener("click", () => applyTrimValue(Number($("trimInput").value) - 10));
+    $("btnTrimPlus").addEventListener("click", () => applyTrimValue(Number($("trimInput").value) + 10));
+    $("btnResetTrim").addEventListener("click", () => applyTrimValue(0));
+
+    $("btnApplyBias").addEventListener("click", () => applyBiasValue($("biasInput").value));
+    $("btnBiasMinus").addEventListener("click", () => applyBiasValue(Number($("biasInput").value) - 1.0));
+    $("btnBiasPlus").addEventListener("click", () => applyBiasValue(Number($("biasInput").value) + 1.0));
+    $("btnResetBias").addEventListener("click", () => applyBiasValue(0));
+
+    $("btnApplyPid").addEventListener("click", () => {
+      sendCmd(`pid ${parseFloat($("kpInput").value) || 0} ${parseFloat($("kiInput").value) || 0} ${parseFloat($("kdInput").value) || 0}`);
+    });
+    $("btnResetPid").addEventListener("click", () => sendCmd("pid reset"));
+    $("btnReadCfg").addEventListener("click", readConfig);
+    $("btnApplyTrimSugg").addEventListener("click", () => applyTrimValue($("trimSugg").textContent));
+    $("btnStraightRun").addEventListener("click", straightRun);
+    $("btnStraightCalc").addEventListener("click", straightCalc);
+    $("btnStraightApply").addEventListener("click", () => applyBiasValue($("btnStraightApply").dataset.val));
+
+    /* LiDAR, Terrain 3x2 m & Navigation cible */
+    $("btnLidarStart").addEventListener("click", () => sendCmd("lidar start"));
+    $("btnLidarStop").addEventListener("click", () => sendCmd("lidar stop"));
+    $("btnLidarStatus").addEventListener("click", () => sendCmd("lidar status"));
+    $("btnLidarSetHz").addEventListener("click", () => sendCmd(`lidar hz ${$("lidarHzSelect").value}`));
+    $("btnLidarSetPwm").addEventListener("click", () => {
+      const pwm = clampInt($("lidarPwmInput").value, 0, 1000);
+      $("lidarPwmInput").value = String(pwm);
+      sendCmd(`lidar pwm ${pwm}`);
+    });
+    $("lidarStartPreset").addEventListener("change", () => {
+      const p = ARENA_PRESETS[$("lidarStartPreset").value];
+      if (p) {
+        $("lidarStartX").value = String(p.xCm);
+        $("lidarStartY").value = String(p.yCm);
+        $("lidarStartCap").value = String(p.capDeg);
+      }
+      resetArenaPathToStart();
+    });
+    const onManualStartChange = () => {
+      $("lidarStartPreset").value = "custom";
+      resetArenaPathToStart();
+    };
+    $("lidarStartX").addEventListener("change", onManualStartChange);
+    $("lidarStartY").addEventListener("change", onManualStartChange);
+    $("lidarStartCap").addEventListener("change", onManualStartChange);
+    $("lidarRotSelect").addEventListener("change", () => { renderArenaCanvas(); updateLidarAndPoseUi(); });
+    $("chkLidarClipArena").addEventListener("change", () => { renderArenaCanvas(); updateLidarAndPoseUi(); });
+    $("chkLidarOdom").addEventListener("change", resetArenaPathToStart);
+    $("chkLidarTrail").addEventListener("change", renderArenaCanvas);
+    $("btnLidarClear").addEventListener("click", resetLidarView);
+    $("btnGo").addEventListener("click", goToTarget);
+    $("btnClearTarget").addEventListener("click", () => {
+      robotState.targetArena = null;
+      setBadge($("targetInfo"), "Cible : aucune", "");
+      $("goStatus").textContent = "";
+      renderArenaCanvas();
+      updateUiState();
+    });
+
+    $("lidarCanvas").addEventListener("click", (e) => {
+      const canvas = $("lidarCanvas");
+      const rect = canvas.getBoundingClientRect();
+      const m = getArenaMetrics(rect.width, rect.height);
+      const { axMm, ayMm } = canvasToArena(e.clientX - rect.left, e.clientY - rect.top, m);
+      const tx = Math.max(0, Math.min(ARENA_W_MM, Math.round(axMm)));
+      const ty = Math.max(0, Math.min(ARENA_H_MM, Math.round(ayMm)));
+      robotState.targetArena = { xMm: tx, yMm: ty };
+      setBadge($("targetInfo"), `Cible : ${(tx / 1000).toFixed(2)}m, ${(ty / 1000).toFixed(2)}m`, "ok");
+      renderArenaCanvas();
+      updateUiState();
+    });
+
+    $("lidarCanvas").addEventListener("mousemove", (e) => {
+      const canvas = $("lidarCanvas");
+      const rect = canvas.getBoundingClientRect();
+      const x = e.clientX - rect.left, y = e.clientY - rect.top;
+      const m = getArenaMetrics(rect.width, rect.height);
+      const { axMm, ayMm } = canvasToArena(x, y, m);
+
+      if (lidarState.currentPts.length > 0) {
+        const pose = getRobotPoseArena();
+        const clipArena = Boolean($("chkLidarClipArena") && $("chkLidarClipArena").checked);
+        let nearest = null, bestD2 = 14 * 14;
+        for (const p of lidarState.currentPts) {
+          const { ax, ay } = lidarPointToArena(p, pose);
+          if (clipArena && !isInsideArena(ax, ay)) continue;
+          const { px, py } = arenaToCanvas(ax, ay, m);
+          const d2 = (px - x) * (px - x) + (py - y) * (py - y);
+          if (d2 < bestD2) { bestD2 = d2; nearest = { ...p, ax, ay }; }
+        }
+        lidarState.hoverPt = nearest;
+        $("lidarHoverInfo").textContent = nearest
+          ? `Pt : (${(nearest.ax / 1000).toFixed(2)}m, ${(nearest.ay / 1000).toFixed(2)}m) \u00B7 robot=${nearest.d} mm @ ${lidarDisplayAngle(nearest.a).toFixed(1)}\u00B0`
+          : `Curseur : (${(axMm / 1000).toFixed(2)}m, ${(ayMm / 1000).toFixed(2)}m) \u00B7 Clic = cible`;
+        renderArenaCanvas();
+      } else {
+        $("lidarHoverInfo").textContent = `Curseur : (${(axMm / 1000).toFixed(2)}m, ${(ayMm / 1000).toFixed(2)}m) \u00B7 Clic = cible`;
+      }
+    });
+    $("lidarCanvas").addEventListener("mouseleave", () => {
+      lidarState.hoverPt = null;
+      $("lidarHoverInfo").textContent = "Survol : passez la souris · Clic : choisir une cible sur le terrain";
+      renderArenaCanvas();
+    });
+
+    /* Graphique & Console */
+    $("btnClearChart").addEventListener("click", () => { robotState.hist = []; drawChart(); });
+    $("btnClearStmLog").addEventListener("click", clearConsole);
     $("btnCopyStmLog").addEventListener("click", async () => {
       const txt = $("stmLog").textContent;
       if (!txt) return;
-      try {
-        await navigator.clipboard.writeText(txt);
-        addLog("Console STM32 copiee dans le presse-papiers.");
-      } catch (e) {
-        addLog(`Copie impossible : ${e.message || e}`);
-      }
+      try { await navigator.clipboard.writeText(txt); con("Console copiee dans le presse-papiers.", "c-sys"); }
+      catch (e) { con(`Copie impossible : ${e.message || e}`, "c-err"); }
+    });
+    document.querySelectorAll(".cmd-quick").forEach((b) => {
+      b.addEventListener("click", () => sendCmd(b.dataset.cmd, { recordHistory: true }));
     });
     $("stmCmdForm").addEventListener("submit", (e) => {
       e.preventDefault();
-      sendStm32Command($("stmCmdInput").value, true);
-    });
-    function clampTrim(v) {
-      const n = parseInt(v, 10);
-      return Number.isNaN(n) ? 0 : Math.max(-500, Math.min(500, n));
-    }
-    $("btnApplyTrim").addEventListener("click", () => {
-      const t = clampTrim($("trimInput").value);
-      $("trimInput").value = String(t);
-      sendStm32Command(`trim ${t}`, false);
-    });
-    $("btnTrimMinus").addEventListener("click", () => {
-      const t = clampTrim(Number($("trimInput").value) - 10);
-      $("trimInput").value = String(t);
-      sendStm32Command(`trim ${t}`, false);
-    });
-    $("btnTrimPlus").addEventListener("click", () => {
-      const t = clampTrim(Number($("trimInput").value) + 10);
-      $("trimInput").value = String(t);
-      sendStm32Command(`trim ${t}`, false);
-    });
-    $("btnResetTrim").addEventListener("click", () => {
-      $("trimInput").value = "0";
-      sendStm32Command("trim 0", false);
-    });
-    function clampBias(v) {
-      const n = parseFloat(v);
-      return Number.isNaN(n) ? 0 : Math.max(-200, Math.min(200, Math.round(n * 10) / 10));
-    }
-    $("btnApplyBias").addEventListener("click", () => {
-      const b = clampBias($("biasInput").value);
-      $("biasInput").value = b.toFixed(1);
-      sendStm32Command(`bias ${b.toFixed(1)}`, false);
-    });
-    $("btnBiasMinus").addEventListener("click", () => {
-      const b = clampBias(Number($("biasInput").value) - 1.0);
-      $("biasInput").value = b.toFixed(1);
-      sendStm32Command(`bias ${b.toFixed(1)}`, false);
-    });
-    $("btnBiasPlus").addEventListener("click", () => {
-      const b = clampBias(Number($("biasInput").value) + 1.0);
-      $("biasInput").value = b.toFixed(1);
-      sendStm32Command(`bias ${b.toFixed(1)}`, false);
-    });
-    $("btnResetBias").addEventListener("click", () => {
-      $("biasInput").value = "0.0";
-      sendStm32Command("bias 0", false);
-    });
-    document.querySelectorAll(".cmd-quick").forEach((btn) => {
-      btn.addEventListener("click", () => sendStm32Command(btn.dataset.cmd, false));
+      const val = $("stmCmdInput").value.trim();
+      if (!val) return;
+      $("stmCmdInput").value = "";
+      sendCmd(val, { recordHistory: true });
     });
     $("stmCmdInput").addEventListener("keydown", (e) => {
       if (cmdHistory.length === 0) return;
@@ -891,18 +2958,16 @@
       } else if (e.key === "ArrowDown") {
         e.preventDefault();
         if (cmdHistoryIdx === -1) return;
-        if (cmdHistoryIdx >= cmdHistory.length - 1) {
-          cmdHistoryIdx = -1;
-          $("stmCmdInput").value = "";
-        } else {
-          cmdHistoryIdx++;
-          $("stmCmdInput").value = cmdHistory[cmdHistoryIdx];
-        }
+        if (cmdHistoryIdx >= cmdHistory.length - 1) { cmdHistoryIdx = -1; $("stmCmdInput").value = ""; }
+        else { cmdHistoryIdx++; $("stmCmdInput").value = cmdHistory[cmdHistoryIdx]; }
       }
     });
 
-    const dz = $("dropzone");
-    const fi = $("fileInput");
+    /* OTA Dropzone & Boutons */
+    $("btnTargetStm").addEventListener("click", () => selectTarget("stm32"));
+    $("btnTargetNrf").addEventListener("click", () => selectTarget("nrf52"));
+    $("btnFlash").addEventListener("click", flashFirmware);
+    const dz = $("dropzone"), fi = $("fileInput");
     dz.addEventListener("click", () => fi.click());
     fi.addEventListener("change", () => loadFile(fi.files[0]));
     dz.addEventListener("dragover", (e) => { e.preventDefault(); dz.classList.add("drag"); });
@@ -912,6 +2977,29 @@
       dz.classList.remove("drag");
       if (e.dataTransfer.files.length > 0) loadFile(e.dataTransfer.files[0]);
     });
+
+    /* Télémétrie périodique intelligente */
+    let pollTimer = null;
+    function setupPolling() {
+      clearInterval(pollTimer);
+      const ms = parseInt($("pollRate").value, 10) || 0;
+      if (ms <= 0) return;
+      pollTimer = setInterval(() => {
+        if (!link || isBusy || goBusy) return;
+        if ([...lineWaiters].some((w) => w.re === RE.pose)) return;
+        if (link.mode === "ble" && (performance.now() - lastBinaryPoseMs) < 1500) return;
+        readOdom(true).catch(() => {});
+      }, ms);
+    }
+    $("pollRate").addEventListener("change", setupPolling);
+
+    window.addEventListener("resize", () => { renderArenaCanvas(); drawChart(); });
+    updateTargetUi();
+    updateUiState();
+    resetArenaPathToStart();
+    drawChart();
+    setupPolling();
+    con("Cockpit pret : connecte-toi en Bluetooth (BLE) ou lance Simulation.", "c-sys");
   </script>
 </body>
 </html>

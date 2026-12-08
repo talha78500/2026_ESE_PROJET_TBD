@@ -5,7 +5,7 @@
 
 #define MOVE_PI_F                    3.14159265f
 #define MOVE_ENC_SIGN_LOCK_TICKS     10      // Seuil (ticks) pour fixer le sens de comptage reel
-#define MOVE_ACCEL_MS                150     // Rampe de demarrage doux (evite patinage/ecart initial)
+#define MOVE_ACCEL_MS                300     // Rampe de demarrage doux (limite le patinage asymetrique au decollage)
 #define MOVE_RAMP_TICKS              200     // Rampe de deceleration (~19 mm avant cible)
 #define MOVE_CREEP_SPEED             280     // Vitesse d'approche finale (evite le calage sous ~675/1000 PWM)
 #define PID_DEFAULT_KP               8.0f    // Gain P differentiel (permille / tick)

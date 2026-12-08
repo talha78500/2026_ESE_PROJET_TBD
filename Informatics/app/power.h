@@ -44,6 +44,11 @@ bool power_init(I2C_HandleTypeDef *hi2c);
 bool power_enable_5v_boost(void);
 
 /**
+ * @brief Active la sortie 5V boostee avec limite de courant BQ25896 (code 0..6 : 0.5A..2.15A).
+ */
+bool power_enable_5v_boost_lim(uint8_t lim_code);
+
+/**
  * @brief Active le mode recharge de batterie (Mode Buck) depuis une source VBUS
  * @param ichg_ma Courant de charge batterie en mA (ex: 1024, 2048)
  * @param iinlim_ma Limite de courant sur la source VBUS en mA (ex: 1500, 2000)

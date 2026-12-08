@@ -51,6 +51,12 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     app/battery.c
     bsp/motor_drv.c
     app/motor.c
+    bsp/servo_drv.c
+    app/servo.c
+    components/lidar/STM32_implementation/App/lidar.c
+    bsp/bsp_lidar_g4.c
+    bsp/bsp_lidar_motor_g4.c
+    app/lidar_app.c
     app/ota.c
     app/shell.c
     bsp/uart_console.c
@@ -63,6 +69,8 @@ target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
     bsp
     app
     ota
+    components/lidar/STM32_implementation/App
+    components/lidar/STM32_implementation/BSP
 )
 
 # Add project symbols (macros)

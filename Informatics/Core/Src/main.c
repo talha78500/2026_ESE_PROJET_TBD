@@ -28,6 +28,8 @@
 #include "power.h"
 #include "battery.h"
 #include "motor.h"
+#include "servo.h"
+#include "lidar_app.h"
 #include "uart_console.h"
 #include "shell.h"
 #include "ota.h"
@@ -208,6 +210,16 @@ int main(void)
 		printf("[MOTOR] Erreur d'initialisation\r\n");
 	} else {
 		printf("[MOTOR] Moteurs initialises\r\n");
+	}
+	if (!servo_init(&htim4)) {
+		printf("[SERVO] Erreur d'initialisation\r\n");
+	} else {
+		printf("[SERVO] Servos initialises (TIM4 50 Hz : PA11/PA12)\r\n");
+	}
+	if (!lidar_app_init()) {
+		printf("[LIDAR] Erreur d'initialisation\r\n");
+	} else {
+		printf("[LIDAR] Pret (USART1 PC5 RX / TIM8_CH1 PC6 10kHz PWM) - 'lidar start'\r\n");
 	}
 	uart_console_init(&huart2);
 	shell_init();
