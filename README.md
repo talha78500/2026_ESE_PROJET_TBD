@@ -7,6 +7,17 @@
 
 ---
 
+## Membres du groupe :
+
+|Taouis Amr       |
+|-----------------|
+|Taillepierre Axel|
+|Zeaiter Yehia    |
+|Bouateli Salim   |
+|Fayyaz Talha     |
+
+---
+
 ## 📋 Table des matières
 
 - [Objectifs & Niveaux du challenge](#-objectifs--niveaux-du-challenge)
