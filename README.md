@@ -60,16 +60,16 @@ L'objectif global est de concevoir de A à Z un système embarqué mobile capabl
 
 
 <div align="center">
-  <img src="./docs/ref/Schematic_racine.png" alt="Schematic racine"><br><br>
-  <img src="./docs/ref/Schematic_STM32.png" alt="Schematic STM32"><br><br>
-  <img src="./docs/ref/Schematic_Moteurs.png" alt="Schematic Moteurs"><br><br>
-  <img src="./docs/ref/Schematic_Alim.png" alt="Schematic Alim"><br><br>
-  <img src="./docs/ref/Schematic_capteurs.png" alt="Schematic capteurs"><br><br>
-  <img src="./docs/ref/Routage_complet.png" alt="Routage complet"><br><br>
-  <img src="./docs/ref/Config_couches.png" alt="Configuration des couches"><br><br>
-  <img src="./docs/ref/Routage_couche1.png" alt="Routage couche 1"><br><br>
-  <img src="./docs/ref/Routage_couche3.png" alt="Routage couche 3"><br><br>
-  <img src="./docs/ref/Routage_couche4.png" alt="Routage couche 4">
+  <img src="./docs/Schematic_racine.png" alt="Schematic racine"><br><br>
+  <img src="./docs/Schematic_STM32.png" alt="Schematic STM32"><br><br>
+  <img src="./docs/Schematic_Moteurs.png" alt="Schematic Moteurs"><br><br>
+  <img src="./docs/Schematic_Alim.png" alt="Schematic Alim"><br><br>
+  <img src="./docs/Schematic_capteurs.png" alt="Schematic capteurs"><br><br>
+  <img src="./docs/Routage_complet.png" alt="Routage complet"><br><br>
+  <img src="./docs/Config_couches.png" alt="Configuration des couches"><br><br>
+  <img src="./docs/Routage_couche1.png" alt="Routage couche 1"><br><br>
+  <img src="./docs/Routage_couche3.png" alt="Routage couche 3"><br><br>
+  <img src="./docs/Routage_couche4.png" alt="Routage couche 4">
 </div>
 
 ## Procédure de test de la carte
