@@ -23,6 +23,9 @@
 - [Objectifs & Niveaux du challenge](#-objectifs--niveaux-du-challenge)
 - [Contraintes mécaniques & matérielles](#-contraintes-mécaniques--matérielles)
 - [Architecture générale](#-architecture-générale)
+- [Description_Composants utilisés](#-Description-Composants-utilisés)
+- [Conception électronique](#-Conception-électronique)
+- [Conception mécanique](#-Conception-mécanique)
 - [Procédure de test de la carte](#procédure-de-test-de-la-carte)
 - [Mise à jour OTA (PC → BLE → nRF52840 & STM32G431)](#mise-à-jour-ota-pc--ble--nrf52840--stm32g431)
 - [Contrôle moteurs : odométrie 2D, PID différentiel et calibration `trim` via BLE](#contrôle-moteurs--odométrie-2d-pid-différentiel-et-calibration-trim-via-ble)
@@ -49,6 +52,25 @@ L'objectif global est de concevoir de A à Z un système embarqué mobile capabl
   * **STM32G431RBT6** (FreeRTOS) : asservissement moteurs (`TIM2`/`TIM3`, PID différentiel, odométrie RK2), pince canette (`TIM4` `PA11`/`PA12`), acquisition LiDAR (`USART1` `PC5` + PWM `TIM8_CH1` `PC6`), gestion énergie (`BQ25896`).
   * **nRF52840 (`nice!nano`)** (Zephyr + MCUboot) : passerelle **BLE** (`Robot_STM32_OTA`), relais des logs/commandes shell et pilotage des mises à jour **OTA** sans fil.
   * **Interface Web Bluetooth (`stm32_ble_ota.html`) :** télémétrie, carte terrain, réglages (`trim`, `bias`, `pid`, pince) et flashage OTA STM32 / nRF52840.
+
+---
+
+### 🔌 Conception électronique
+#### PCB
+
+
+<div align="center">
+  <img src="./docs/Schematic_racine" alt="Schematic racine"><br><br>
+  <img src="./docs/Schematic_STM32" alt="Schematic STM32"><br><br>
+  <img src="./docs/Schematic_Moteurs" alt="Schematic Moteurs"><br><br>
+  <img src="./docs/Schematic_Alim" alt="Schematic Alim"><br><br>
+  <img src="./docs/Schematic_capteurs" alt="Schematic capteurs"><br><br>
+  <img src="./docs/Routage_complet" alt="Routage complet"><br><br>
+  <img src="./docs/Config_couches" alt="Configuration des couches"><br><br>
+  <img src="./docs/Routage_couche1" alt="Routage couche 1"><br><br>
+  <img src="./docs/Routage_couche3" alt="Routage couche 3"><br><br>
+  <img src="./docs/Routage_couche4" alt="Routage couche 4">
+</div>
 
 ## Procédure de test de la carte
 
