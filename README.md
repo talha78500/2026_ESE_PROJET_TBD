@@ -1,9 +1,6 @@
 # 2026_ESE_PROJET_TBD
 
-<img src="https://img.shields.io/badge/Type-Group_Project-green.svg" alt="Type">
-<img src="https://img.shields.io/badge/Year-ESE-orange.svg" alt="Year">
-<img src="https://img.shields.io/badge/Language-C,FreeRTOS-blue.svg" alt="Language">
-<img src="https://img.shields.io/badge/License-Educational-yellow" alt="License">
+<img src="https://img.shields.io/badge/Type-Group_Project-green.svg" alt="Type"> <img src="https://img.shields.io/badge/Year-ESE-orange.svg" alt="Year"> <img src="https://img.shields.io/badge/Language-C,FreeRTOS-blue.svg" alt="Language"> <img src="https://img.shields.io/badge/License-Educational-yellow" alt="License">
 
 ---
 
