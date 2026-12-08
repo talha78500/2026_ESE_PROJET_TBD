@@ -2,7 +2,7 @@
 
 <img src="https://img.shields.io/badge/Type-Group_Project-green.svg" alt="Type">
 <img src="https://img.shields.io/badge/Year-ESE-orange.svg" alt="Year">
-<img src="https://img.shields.io/badge/Language-C,_Zephyr,_HTML%2FJS-blue.svg" alt="Language">
+<img src="https://img.shields.io/badge/Language-C,FreeRTOS,_HTML%2FJS-blue.svg" alt="Language">
 <img src="https://img.shields.io/badge/License-Educational-yellow" alt="License">
 
 ---
