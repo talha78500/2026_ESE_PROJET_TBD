@@ -23,10 +23,10 @@ stateDiagram-v2
     [*] --> INIT
     INIT --> ATTENTE_DEPART : Initialisation réussie
     ATTENTE_DEPART --> DETECTION : Commande de départ
-    DETECTION --> REPOSITIONNEMENT : Scan terminé [moins de 3 canettes distinctes en mémoire]
+    DETECTION --> REPOSITIONNEMENT : Scan terminé [relevé à poursuivre]
     REPOSITIONNEMENT --> DETECTION : Nouveau point atteint
-    DETECTION --> SELECTION : Scan terminé [3 canettes distinctes en mémoire]
-    SELECTION --> FIN_MISSION : [rouge et verte livrées, bleue ignorée]
+    DETECTION --> SELECTION : Scan terminé [relevé terminé]
+    SELECTION --> FIN_MISSION : [aucune canette en attente]
     SELECTION --> APPROCHE : [canette en attente] / choisir la plus proche
     APPROCHE --> REACQUISITION : Suivi perdu à distance / arrêter le robot
     REACQUISITION --> APPROCHE : Même cible retrouvée
@@ -42,7 +42,8 @@ stateDiagram-v2
 ```
 
 Le robot cumule les détections distinctes dans le repère XY, même entre deux
-points de vue. Les coordonnées relevées et celles des zones restent fixes
+points de vue. Le nombre de canettes est indéterminé. La mission se termine
+quand chaque canette recensée est livrée ou ignorée. Les coordonnées relevées et celles des zones restent fixes
 après le relevé. La pose du robot et les statuts évoluent pendant la mission.
 Dans **IGNORER BLEU**, le robot laisse la canette en place et la marque comme
 ignorée pour l’exclure des sélections suivantes.
@@ -62,6 +63,7 @@ perte du suivi reste à régler.
 
 **Points ouverts.**
 
+- Critère de fin du relevé LiDAR et capacité de la mémoire des canettes.
 - Manœuvre de dégagement dans **IGNORER BLEU** avant de revenir à **SÉLECTION**.
 - Comment le statut du servo indique que la fermeture ou l’ouverture est terminée.
 - Transitions en cas d’échec, de batterie faible ou de détection d’un vide.
