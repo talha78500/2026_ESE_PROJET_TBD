@@ -7,7 +7,7 @@ Rangés **dans l'ordre et avec les noms de la liste « Diagrammes » du document
 |---|---|---|---|---|
 | 1 | System diagram | `01_System_diagram.drawio` | draw.io | app draw.io ou extension VS Code « Draw.io Integration » |
 | 2 | Electrical diagram | `02_Electrical_diagram.drawio` | draw.io | idem (régénéré depuis le KiCad `Garbage_collector_pcb/`) |
-| 3 | State machine | `03_State_machine.md` | Mermaid | GitHub ou aperçu Markdown VS Code |
+| 3 | State machine | `03_State_machine.drawio` + `03_State_machine.md` | draw.io + Mermaid | draw.io ou extension VS Code ; le Markdown contient aussi les états des composants |
 | 4 | Active object example | `04_Active_object_example.md` | Mermaid | idem |
 | 5 | TIMING DIAGRAM pour voir si on respecte les contraintes | `05_TIMING_DIAGRAM.md` + `05_TIMING_DIAGRAM.json` | Mermaid + WaveDrom | `.md` sur GitHub ; `.json` à coller dans <https://wavedrom.com/editor.html> |
 | 6 | Software layers and dependencies | `06_Software_layers_and_dependencies.drawio` | draw.io | app draw.io ou VS Code |

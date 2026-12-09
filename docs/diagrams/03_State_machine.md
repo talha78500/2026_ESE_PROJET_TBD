@@ -12,54 +12,67 @@ Code couleur : 🟩 **EXISTANT** (code qui tourne) · 🟦 **PRÉVU** · 🟥 **
 
 ## A. Robot complet — `app.c` (🟦 PRÉVU, à valider)
 
-Fonctions reprises du schéma `ref/robot_tri_canettes_architecture_mcu_centre.drawio` :
-navigation, odométrie, détection couleur (vote), anti-chute, tri par zone.
+Le [diagramme draw.io](03_State_machine.drawio) est la référence pour les
+états de la mission globale. La vue ci-dessous reprend les mêmes transitions.
+Les libellés suivent le format `événement [garde] / action`. Une garde est
+une condition qui doit être vraie pour emprunter la flèche.
 
 ```mermaid
 stateDiagram-v2
     direction LR
-    [*] --> INIT : reset / mise sous tension
-
-    INIT --> EXPLORATION : EV_INIT_OK<br/>(BQ25896, BQ27220, moteurs, capteurs OK)
-    INIT --> DEFAUT : EV_INIT_ERREUR
-
-    state "Cycle de tri d'une canette" as CYCLE {
-        EXPLORATION --> APPROCHE : EV_CANETTE_VUE<br/>(LiDAR ou ToF)
-        APPROCHE --> EXPLORATION : EV_CANETTE_PERDUE
-        APPROCHE --> IDENTIFICATION : EV_CANETTE_A_X_COLOR<br/>(x ≤ 50 mm, robot arrêté)
-        IDENTIFICATION --> APPROCHE : canette éloignée<br/>(x > 60 mm)
-        IDENTIFICATION --> SAISIE : EV_COULEUR(R ou G)
-        IDENTIFICATION --> EXPLORATION : EV_COULEUR(?)<br/>(TODO que faire ?)
-        SAISIE --> TRANSPORT_ROUGE : couleur = R
-        SAISIE --> TRANSPORT_VERT : couleur = G
-        TRANSPORT_ROUGE --> DEPOT : EV_ZONE_ATTEINTE
-        TRANSPORT_VERT --> DEPOT : EV_ZONE_ATTEINTE
-        DEPOT --> EXPLORATION : EV_PINCE_OUVERTE
-    }
-
-    CYCLE --> ARRET_URGENCE : EV_VIDE_DETECTE<br/>(ToF anti-chute, seuil ?)
-    ARRET_URGENCE --> CYCLE : EV_RECUL_OK
-    CYCLE --> BATTERIE_FAIBLE : EV_BATTERIE_FAIBLE<br/>(< 3300 mV ou < 15 %)
-    BATTERIE_FAIBLE --> EXTINCTION : TODO retour base ?
-    CYCLE --> EXTINCTION : EV_BOUTON_LONG (SW2 > 2 s)
-    DEFAUT --> EXTINCTION : EV_BOUTON_LONG
-    EXTINCTION --> [*] : ship mode BQ25896
-
-    classDef prevu fill:#DAE8FC,stroke:#6C8EBF
-    classDef todo fill:#F8CECC,stroke:#B85450,stroke-dasharray:4 4
-    class INIT,EXPLORATION,APPROCHE,IDENTIFICATION,SAISIE,TRANSPORT_ROUGE,TRANSPORT_VERT,DEPOT,EXTINCTION prevu
-    class ARRET_URGENCE,BATTERIE_FAIBLE,DEFAUT todo
+    [*] --> INIT
+    INIT --> ATTENTE_DEPART : Initialisation réussie
+    ATTENTE_DEPART --> DETECTION : Commande de départ
+    DETECTION --> REPOSITIONNEMENT : Scan terminé [moins de 3 canettes distinctes en mémoire]
+    REPOSITIONNEMENT --> DETECTION : Nouveau point atteint
+    DETECTION --> SELECTION : Scan terminé [3 canettes distinctes en mémoire]
+    SELECTION --> FIN_MISSION : [rouge et verte livrées, bleue ignorée]
+    SELECTION --> APPROCHE : [canette en attente] / choisir la plus proche
+    APPROCHE --> REACQUISITION : Suivi perdu à distance / arrêter le robot
+    REACQUISITION --> APPROCHE : Même cible retrouvée
+    APPROCHE --> IDENTIFICATION : Robot arrêté en position de lecture
+    IDENTIFICATION --> IDENTIFICATION : Lecture terminée [couleur incertaine] / réessayer sur place
+    IDENTIFICATION --> IGNORER_BLEU : Lecture terminée [bleue]
+    IGNORER_BLEU --> SELECTION : Traitement de la bleue terminé
+    IDENTIFICATION --> SAISIE : Lecture terminée [rouge ou verte]
+    SAISIE --> TRANSPORT : Fermeture terminée
+    TRANSPORT --> DEPOT : Zone correspondante atteinte
+    DEPOT --> RECUL : Ouverture terminée / enregistrer canette livrée et zone occupée
+    RECUL --> SELECTION : Recul terminé
 ```
 
-Ce qui vient déjà du code : seuil batterie faible (`battery.h` : < 3300 mV ou < 15 %),
-appui long 2 s → ship mode (`power_button_process()`), x_color = 50 mm et hystérésis 10 mm (`target.h`).
+Le robot cumule les détections distinctes dans le repère XY, même entre deux
+points de vue. Les coordonnées relevées et celles des zones restent fixes
+après le relevé. La pose du robot et les statuts évoluent pendant la mission.
+Dans **IGNORER BLEU**, le robot laisse la canette en place et la marque comme
+ignorée pour l’exclure des sélections suivantes.
 
-**TODO à décider avec l'équipe :**
-1. Seuil anti-chute : CLAUDE.md dit « < 5 cm », mais un vide se voit par une distance **plus grande** que le sol. Quel seuil et dans quel sens ?
-2. Que fait le robot si la couleur est `?` (égalité ou mesure ratée) ?
-3. Comportement en batterie faible (s'arrêter sur place ? finir la canette en cours ?).
-4. Comment trouver les zones rouge / verte (odométrie seule ? LiDAR ?).
-5. Noms des événements `EV_…` : proposés ici, pas encore dans le code.
+**Décision pour l’approche.** Le LiDAR reste actif pendant l’approche du prototype.
+La navigation oriente le robot vers la canette sélectionnée, puis ajuste le cap et
+la vitesse d’avance à partir des mesures successives de cette même canette.
+Les encodeurs assurent le retour de mouvement des roues. La navigation conserve
+la cible pendant une absence ponctuelle de détection. Si les observations cessent
+alors que la cible est encore éloignée, le robot s’arrête pour la retrouver.
+
+**Derniers centimètres — à valider sur le robot.** Placer une canette centrée
+à la distance de lecture du capteur couleur et vérifier si le LiDAR la voit encore.
+Si elle sort du champ plus tôt, mesurer la course finale depuis le dernier
+alignement fiable pour évaluer une avance courte aux encodeurs. Le critère de
+perte du suivi reste à régler.
+
+**Points ouverts.**
+
+- Manœuvre de dégagement dans **IGNORER BLEU** avant de revenir à **SÉLECTION**.
+- Comment le statut du servo indique que la fermeture ou l’ouverture est terminée.
+- Transitions en cas d’échec, de batterie faible ou de détection d’un vide.
+  Le seuil et le sens du test anti-chute restent à valider.
+- Réaction à un obstacle détecté par les ToF en déplacement.
+- Guidage jusqu’aux coordonnées connues des zones.
+
+Le code existant fournit déjà un seuil de batterie faible (`battery.h`,
+< 3300 mV ou < 15 %), la mise en veille par appui long
+(`power_button_process()`) et des seuils de distance dans `target.h`.
+Leur intégration dans la mission globale reste à définir.
 
 ---
 
