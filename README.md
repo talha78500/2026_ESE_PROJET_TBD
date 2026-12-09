@@ -7,7 +7,7 @@
 ## Membres du groupe :
 
 |Taouis Amr       |
-|-----------------|
+|:--|
 |Taillepierre Axel|
 |Zeaiter Yehia    |
 |Bouateli Salim   |
