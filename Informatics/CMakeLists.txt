@@ -57,6 +57,7 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     bsp/bsp_lidar_g4.c
     bsp/bsp_lidar_motor_g4.c
     app/lidar_app.c
+    app/localization.c
     app/ota.c
     app/shell.c
     bsp/uart_console.c

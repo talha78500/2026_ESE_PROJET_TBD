@@ -378,8 +378,16 @@ static int cmd_odom(int argc, char **argv){
         printf("[ODOM] Odometrie et compteurs remis a zero\r\n");
         return 0;
     }
+    if (argc == 5 && strcmp(argv[1], "set") == 0) {
+        float x, y, deg;
+        if (parse_float(argv[2], &x) && parse_float(argv[3], &y) && parse_float(argv[4], &deg)) {
+            motor_set_pose(x, y, deg * (3.14159265f / 180.0f));
+            motor_print_odom();
+            return 0;
+        }
+    }
     if (argc != 1) {
-        printf("Usage : odom [reset]\r\n");
+        printf("Usage : odom [reset | set x_mm y_mm cap_deg]\r\n");
         return -1;
     }
 
@@ -602,7 +610,7 @@ static const shell_cmd_t s_cmds[] = {
     { "turn",     "turn <angle_deg> [vit 1..1000]", "Rotation PID sur place (deg)",   cmd_turn     },
     { "trim",     "trim [-500..500]",            "Affiche/regle correction M1 vs M2", cmd_trim     },
     { "bias",     "bias [-200..200]",            "Corrige derive G/D roues (mm/tick)", cmd_bias    },
-    { "odom",     "odom [reset]",                "Pose (X,Y,Cap) + ticks M1 vs M2",   cmd_odom     },
+    { "odom",     "odom [reset|set x y deg]",     "Pose (X,Y,Cap) + ticks M1 vs M2",   cmd_odom     },
     { "pid",      "pid [kp ki kd | reset]",      "Affiche/regle gains PID",           cmd_pid      },
     { "servo",    "servo [open|close|off|<1|2> <deg>]", "Pilote servos / pince canette", cmd_servo  },
     { "lidar",    "lidar [start|stop|status|pwm|hz]",   "Pilote LiDAR YDLIDAR X2",     cmd_lidar  },

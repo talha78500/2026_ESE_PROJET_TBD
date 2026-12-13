@@ -571,6 +571,13 @@ void motor_reset_odom(void){
     s_odom = (motor_odom_t){ 0 };
 }
 
+void motor_set_pose(float x_mm, float y_mm, float theta_rad){
+    s_odom.x_mm      = x_mm;
+    s_odom.y_mm      = y_mm;
+    s_odom.theta_rad = wrap_pi(theta_rad);
+    s_odom.theta_deg = s_odom.theta_rad * (180.0f / MOVE_PI_F);
+}
+
 static void print_trim_and_balance_summary(void){
     int32_t half   = s_trim_permille / 2;
     float   f1     = (float)(1000 - half) / 1000.0f;
