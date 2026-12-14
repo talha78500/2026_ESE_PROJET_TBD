@@ -77,6 +77,11 @@ embarqué des composants n’utilise pas d’allocation dynamique.
 
 ### Décisions à détailler
 
+La [proposition FreeRTOS](../docs/diagrams/08_FreeRTOS.md) et ses
+[cinq diagrammes](../docs/diagrams/08_FreeRTOS.drawio) servent de base
+à la revue d’architecture. La répartition et les cadences proposées
+restent à valider en équipe.
+
 Les points suivants restent à définir :
 
 - Répartition des responsabilités entre objets actifs et tâches FreeRTOS.

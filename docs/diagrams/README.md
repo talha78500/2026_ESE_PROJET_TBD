@@ -12,6 +12,7 @@ Rangés **dans l'ordre et avec les noms de la liste « Diagrammes » du document
 | 5 | TIMING DIAGRAM pour voir si on respecte les contraintes | `05_TIMING_DIAGRAM.md` + `05_TIMING_DIAGRAM.json` | Mermaid + WaveDrom | `.md` sur GitHub ; `.json` à coller dans <https://wavedrom.com/editor.html> |
 | 6 | Software layers and dependencies | `06_Software_layers_and_dependencies.drawio` | draw.io | app draw.io ou VS Code |
 | 7 | OOP diagram | `07_OOP_diagram.md` | Mermaid (UML de classes) | GitHub ou VS Code |
+| 8 | Architecture FreeRTOS proposée | [Étude](08_FreeRTOS.md) · [5 vues](08_FreeRTOS.drawio) | Markdown et draw.io | Tâches, flux, séquences et chronogramme |
 
 Dans chaque diagramme : 🟩 **EXISTANT** (code qui tourne) · 🟦 **PRÉVU** · 🟥 **À DÉCIDER (TODO)**.
 
@@ -21,7 +22,7 @@ Dans chaque diagramme : 🟩 **EXISTANT** (code qui tourne) · 🟦 **PRÉVU** �
 - Fuel gauge : **BQ27220** (I2C3, 0x55) dans le code et le KiCad, pas MAX17048.
 - LiDAR : **UART** (USART1, 115200, DMA), pas SPI.
 - ToF : 2 × VL53L0CX sur le PCB (VL53L1CX dans la BOM).
-- FreeRTOS : déjà présent (`RobotTask`, 5 ms), mais pas encore de files / objets actifs.
+- FreeRTOS est présent. `RobotTask` attend 5 ms après chaque passage. Sa période dépend aussi de la durée des traitements.
 
 ## TODO restants (à décider avec l'équipe)
 1. Seuil et sens du test anti-chute ToF, vitesse max du robot → latence acceptable (05).
