@@ -161,8 +161,14 @@ static int16_t vers_permille(float v)
 
 static void appliquer_action(int a)
 {
-    int16_t pg = vers_permille(k_roues[a][0]);
-    int16_t pd = vers_permille(k_roues[a][1]);
+    /* Trim de l'equipe (commande 'trim') : comme motor_drive, M1 x(1 - trim/2000), M2 x(1 + trim/2000) */
+    float t = (float)motor_get_trim() / 2000.0f;
+    int16_t pg = (int16_t)((float)vers_permille(k_roues[a][0]) * (1.0f + t));
+    int16_t pd = (int16_t)((float)vers_permille(k_roues[a][1]) * (1.0f - t));
+    if (pg > 1000) pg = 1000;
+    if (pg < -1000) pg = -1000;
+    if (pd > 1000) pd = 1000;
+    if (pd < -1000) pd = -1000;
     motor_set_speed(MOTOR_1, pd);                                   /* droite */
     motor_set_speed(MOTOR_2, (int16_t)(MOTOR_CHASSIS_M2_SIGN * pg)); /* gauche */
 }
