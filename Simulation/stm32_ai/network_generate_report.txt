@@ -1,0 +1,162 @@
+ST Edge AI Core v2.2.0-20266 2adc00962
+Created date          : 2026-12-14 14:38:41
+Parameters            : generate --target stm32g4 --name network -m C:\aiw\robot_policy.onnx --compression none --workspace C:\aiw\ws --output C:\aiw\gen
+
+Exec/report summary (generate)
+-------------------------------------------------------------------------
+model file         :   C:\aiw\robot_policy.onnx                          
+type               :   onnx                                              
+c_name             :   network                                           
+compression        :   none                                              
+options            :   allocate-inputs, allocate-outputs                 
+optimization       :   balanced                                          
+target/series      :   stm32g4                                           
+workspace dir      :   C:\aiw\ws                                         
+output dir         :   C:\aiw\gen                                        
+model_fmt          :   float                                             
+model_name         :   robot_policy                                      
+model_hash         :   0x57d64da78eaabebffae8973abdf0e744                
+params #           :   5,894 items (23.02 KiB)                           
+-------------------------------------------------------------------------
+input 1/1          :   'observation', f32(1x20), 80 Bytes, activations   
+output 1/1         :   'scores', f32(1x6), 24 Bytes, activations         
+macc               :   7,174                                             
+weights (ro)       :   23,576 B (23.02 KiB) (1 segment)                  
+activations (rw)   :   512 B (512 B) (1 segment) *                       
+ram (total)        :   512 B (512 B) = 512 + 0 + 0                       
+-------------------------------------------------------------------------
+(*) 'input'/'output' buffers are allocated in the activations buffer
+
+Model name - robot_policy
+------ ----------------------------------------------------- ------------- -------------- ------- -------------------------------- --- --------------- ----------------- ------------------ 
+m_id   layer (type,original)                                 oshape        param/size        macc                     connected to   | c_size          c_macc            c_type             
+------ ----------------------------------------------------- ------------- -------------- ------- -------------------------------- --- --------------- ----------------- ------------------ 
+1      extracteur_0_weight (Placeholder, Gemm)               [b:64,c:20]   1,280/5,120                                               | +256(+5.0%)     +1,344(+100.0%)   Dense_[0]          
+       extracteur_0_bias (Placeholder, Gemm)                 [b:64]        64/256                                                    | -256(-100.0%)                     
+------ ----------------------------------------------------- ------------- -------------- ------- -------------------------------- --- --------------- ----------------- ------------------ 
+3      extracteur_2_weight (Placeholder, Gemm)               [b:64,c:64]   4,096/16,384                                              | +256(+1.6%)     +4,160(+100.0%)   Dense_[2]          
+       extracteur_2_bias (Placeholder, Gemm)                 [b:64]        64/256                                                    | -256(-100.0%)                     
+------ ----------------------------------------------------- ------------- -------------- ------- -------------------------------- --- --------------- ----------------- ------------------ 
+5      sortie_weight (Placeholder, Gemm)                     [b:6,c:64]    384/1,536                                                 | +24(+1.6%)      +390(+100.0%)     Dense_[o][4]       
+       sortie_bias (Placeholder, Gemm)                       [b:6]         6/24                                                      | -24(-100.0%)                      
+------ ----------------------------------------------------- ------------- -------------- ------- -------------------------------- --- --------------- ----------------- ------------------ 
+0      observation (Input, )                                 [b:1,c:20]                                                              |                                   
+------ ----------------------------------------------------- ------------- -------------- ------- -------------------------------- --- --------------- ----------------- ------------------ 
+1      _extracteur_extrac..m_output_0 (Gemm, Gemm)           [b:1,c:64]                     1,344                      observation   |                 -1,344(-100.0%)   
+                                                                                                               extracteur_0_weight   | 
+                                                                                                                 extracteur_0_bias   | 
+------ ----------------------------------------------------- ------------- -------------- ------- -------------------------------- --- --------------- ----------------- ------------------ 
+2      _extracteur_extrac..h_output_0 (Nonlinearity, Tanh)   [b:1,c:64]                       640   _extracteur_extrac..m_output_0   |                                   Nonlinearity_[1]   
+------ ----------------------------------------------------- ------------- -------------- ------- -------------------------------- --- --------------- ----------------- ------------------ 
+3      _extracteur_extrac..m_output_0 (Gemm, Gemm)           [b:1,c:64]                     4,160   _extracteur_extrac..h_output_0   |                 -4,160(-100.0%)   
+                                                                                                               extracteur_2_weight   | 
+                                                                                                                 extracteur_2_bias   | 
+------ ----------------------------------------------------- ------------- -------------- ------- -------------------------------- --- --------------- ----------------- ------------------ 
+4      _extracteur_extrac..h_output_0 (Nonlinearity, Tanh)   [b:1,c:64]                       640   _extracteur_extrac..m_output_0   |                                   Nonlinearity_[3]   
+------ ----------------------------------------------------- ------------- -------------- ------- -------------------------------- --- --------------- ----------------- ------------------ 
+5      scores (Gemm, Gemm)                                   [b:1,c:6]                        390   _extracteur_extrac..h_output_0   |                 -390(-100.0%)     
+                                                                                                                     sortie_weight   | 
+                                                                                                                       sortie_bias   | 
+------ ----------------------------------------------------- ------------- -------------- ------- -------------------------------- --- --------------- ----------------- ------------------ 
+model/c-model: macc=7,174/7,174  weights=23,576/23,576  activations=--/512 io=--/0
+
+
+
+Generated C-graph summary
+------------------------------------------------------------------------------------------------------------------------
+model name            : robot_policy
+c-name                : network
+c-node #              : 5
+c-array #             : 12
+activations size      : 512 (1 segment)
+weights size          : 23576 (1 segment)
+macc                  : 7174
+inputs                : ['observation_output']
+outputs               : ['scores_output']
+
+C-Arrays (12)
+------ ------------------------------------------------ ------------ ------------------------- ------------- --------- 
+c_id   name (*_array)                                   item/size    domain/mem-pool           c-type        comment   
+------ ------------------------------------------------ ------------ ------------------------- ------------- --------- 
+0      _extracteur_extracteur_0_Gemm_output_0_bias      64/256       weights/weights           const float             
+1      _extracteur_extracteur_0_Gemm_output_0_output    64/256       activations/**default**   float                   
+2      _extracteur_extracteur_0_Gemm_output_0_weights   1280/5120    weights/weights           const float             
+3      _extracteur_extracteur_1_Tanh_output_0_output    64/256       activations/**default**   float                   
+4      _extracteur_extracteur_2_Gemm_output_0_bias      64/256       weights/weights           const float             
+5      _extracteur_extracteur_2_Gemm_output_0_output    64/256       activations/**default**   float                   
+6      _extracteur_extracteur_2_Gemm_output_0_weights   4096/16384   weights/weights           const float             
+7      _extracteur_extracteur_3_Tanh_output_0_output    64/256       activations/**default**   float                   
+8      observation_output                               20/80        activations/**default**   float         /input    
+9      scores_bias                                      6/24         weights/weights           const float             
+10     scores_output                                    6/24         activations/**default**   float         /output   
+11     scores_weights                                   384/1536     weights/weights           const float             
+------ ------------------------------------------------ ------------ ------------------------- ------------- --------- 
+
+C-Layers (5)
+------ ---------------------------------------- ---- --------------- ------ ------- --------------------------------------------------- ------------------ 
+c_id   name (*_layer)                           id   layer_type      macc   rom     tensors                                             shape (array id)   
+------ ---------------------------------------- ---- --------------- ------ ------- --------------------------------------------------- ------------------ 
+0      _extracteur_extracteur_0_Gemm_output_0   1    Dense           1344   5376    I: observation_output                               f32(1x20) (8)      
+                                                                                    W: _extracteur_extracteur_0_Gemm_output_0_weights   f32(64x20) (2)     
+                                                                                    W: _extracteur_extracteur_0_Gemm_output_0_bias      f32(64) (0)        
+                                                                                    O: _extracteur_extracteur_0_Gemm_output_0_output    f32(1x64) (1)      
+------ ---------------------------------------- ---- --------------- ------ ------- --------------------------------------------------- ------------------ 
+1      _extracteur_extracteur_1_Tanh_output_0   2    Nonlinearity    640    0       I: _extracteur_extracteur_0_Gemm_output_0_output    f32(1x64) (1)      
+                                                                                    O: _extracteur_extracteur_1_Tanh_output_0_output    f32(1x64) (3)      
+------ ---------------------------------------- ---- --------------- ------ ------- --------------------------------------------------- ------------------ 
+2      _extracteur_extracteur_2_Gemm_output_0   3    Dense           4160   16640   I: _extracteur_extracteur_1_Tanh_output_0_output    f32(1x64) (3)      
+                                                                                    W: _extracteur_extracteur_2_Gemm_output_0_weights   f32(64x64) (6)     
+                                                                                    W: _extracteur_extracteur_2_Gemm_output_0_bias      f32(64) (4)        
+                                                                                    O: _extracteur_extracteur_2_Gemm_output_0_output    f32(1x64) (5)      
+------ ---------------------------------------- ---- --------------- ------ ------- --------------------------------------------------- ------------------ 
+3      _extracteur_extracteur_3_Tanh_output_0   4    Nonlinearity    640    0       I: _extracteur_extracteur_2_Gemm_output_0_output    f32(1x64) (5)      
+                                                                                    O: _extracteur_extracteur_3_Tanh_output_0_output    f32(1x64) (7)      
+------ ---------------------------------------- ---- --------------- ------ ------- --------------------------------------------------- ------------------ 
+4      scores                                   5    Dense           390    1560    I: _extracteur_extracteur_3_Tanh_output_0_output    f32(1x64) (7)      
+                                                                                    W: scores_weights                                   f32(6x64) (11)     
+                                                                                    W: scores_bias                                      f32(6) (9)         
+                                                                                    O: scores_output                                    f32(1x6) (10)      
+------ ---------------------------------------- ---- --------------- ------ ------- --------------------------------------------------- ------------------ 
+
+
+
+Number of operations per c-layer
+------- ------ ----------------------------------------------- ------- -------------- 
+c_id    m_id   name (type)                                         #op           type 
+------- ------ ----------------------------------------------- ------- -------------- 
+0       1      _extracteur_extrac..m_output_0 (Dense)            1,344   smul_f32_f32 
+1       2      _extracteur_extrac..h_output_0 (Nonlinearity)       640     op_f32_f32 
+2       3      _extracteur_extrac..m_output_0 (Dense)            4,160   smul_f32_f32 
+3       4      _extracteur_extrac..h_output_0 (Nonlinearity)       640     op_f32_f32 
+4       5      scores (Dense)                                      390   smul_f32_f32 
+------- ------ ----------------------------------------------- ------- -------------- 
+total                                                            7,174 
+
+Number of operation types
+---------------- ------- ----------- 
+operation type         #           % 
+---------------- ------- ----------- 
+smul_f32_f32       5,894       82.2% 
+op_f32_f32         1,280       17.8% 
+
+Complexity report (model)
+------ ---------------------------------------- ------------------------- ------------------------- ------ 
+m_id   name                                     c_macc                    c_rom                     c_id   
+------ ---------------------------------------- ------------------------- ------------------------- ------ 
+1      extracteur_0_weight                      |||||             18.7%   |||||             22.8%   [0]    
+3      extracteur_2_weight                      ||||||||||||||||  58.0%   ||||||||||||||||  70.6%   [2]    
+5      sortie_weight                            ||                 5.4%   ||                 6.6%   [4]    
+2      _extracteur_extracteur_1_Tanh_output_0   |||                8.9%   |                  0.0%   [1]    
+4      _extracteur_extracteur_3_Tanh_output_0   |||                8.9%   |                  0.0%   [3]    
+------ ---------------------------------------- ------------------------- ------------------------- ------ 
+macc=7,174 weights=23,576 act=512 ram_io=0
+
+Generated files (7)
+---------------------------------- 
+C:\aiw\gen\network_data_params.h   
+C:\aiw\gen\network_data_params.c   
+C:\aiw\gen\network_data.h          
+C:\aiw\gen\network_data.c          
+C:\aiw\gen\network_config.h        
+C:\aiw\gen\network.h               
+C:\aiw\gen\network.c               

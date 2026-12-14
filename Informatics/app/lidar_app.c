@@ -6,6 +6,7 @@
 #include "lidar.h"
 #include "motor.h"
 #include "power.h"
+#include "ia_drive.h"
 #include "stm32g4xx_hal.h"
 
 #include <math.h>
@@ -277,6 +278,8 @@ static void finalize_completed_scan(uint32_t now_ms)
     s_collect_count = 0U;
     s_collect_raw_count = 0U;
     s_collect_truncated = false;
+
+    ia_drive_lidar_scan_end();   /* IA : fin de tour -> 16 secteurs a jour */
 }
 
 static void collect_point(const lidar_point_t *pt, uint32_t now_ms)
@@ -292,6 +295,8 @@ static void collect_point(const lidar_point_t *pt, uint32_t now_ms)
     if (pt->distance_mm <= 0.0f) {
         return;
     }
+
+    ia_drive_lidar_point(pt->angle_deg, pt->distance_mm);   /* IA : point valide */
 
     if (s_collect_count < LIDAR_APP_MAX_SCAN_POINTS) {
         uint32_t dist = (uint32_t)(pt->distance_mm + 0.5f);

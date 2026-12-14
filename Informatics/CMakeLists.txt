@@ -60,6 +60,9 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     app/ota.c
     app/shell.c
     bsp/uart_console.c
+    # IA : inference int8 ecrite a la main (poids dans components/ai/robot_poids_int8.h)
+    app/ia_policy.c
+    app/ia_drive.c
 )
 
 # Add include paths
@@ -71,6 +74,7 @@ target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
     ota
     components/lidar/STM32_implementation/App
     components/lidar/STM32_implementation/BSP
+    components/ai
 )
 
 # Add project symbols (macros)

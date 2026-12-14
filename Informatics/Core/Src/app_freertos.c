@@ -29,6 +29,7 @@
 #include "motor.h"
 #include "lidar_app.h"
 #include "ota.h"
+#include "ia_drive.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -94,6 +95,7 @@ static void RobotTask(void *arg){
         ota_process();
         motor_update();
         lidar_app_process();
+        ia_drive_process();
         power_button_process();
         power_process();
         vTaskDelay(pdMS_TO_TICKS(5));
