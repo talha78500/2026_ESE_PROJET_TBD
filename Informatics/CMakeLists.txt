@@ -54,6 +54,7 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     bsp/servo_drv.c
     app/servo.c
     components/lidar/STM32_implementation/App/lidar.c
+    components/lidar/STM32_implementation/App/lidar_cans.c
     bsp/bsp_lidar_g4.c
     bsp/bsp_lidar_motor_g4.c
     app/lidar_app.c

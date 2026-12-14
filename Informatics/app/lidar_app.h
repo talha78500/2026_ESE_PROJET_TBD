@@ -4,6 +4,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "lidar_cans.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -45,6 +47,12 @@ bool lidar_app_set_target_hz(uint8_t target_hz);
  * @brief Enable or disable binary scan/status streaming to nRF52840 over USART3.
  */
 void lidar_app_set_stream(bool enabled);
+
+/**
+ * @brief Canettes detectees sur le dernier tour complet (repere capteur).
+ *        Utiliser cans[0..count-1] seulement si status == LIDAR_CANS_VALID.
+ */
+lidar_cans_result_t lidar_app_get_cans(void);
 
 /**
  * @brief Print LiDAR driver, motor, speed regulation and packet diagnostics to console.
