@@ -7,7 +7,9 @@
 
 /* These limits bound storage and work; they are not serial packet sizes. */
 #define LIDAR_INPUT_LIMIT 256u
-#define LIDAR_QUEUE_CAPACITY 512u
+/* One read of LIDAR_INPUT_LIMIT bytes can finish a pending packet: at most
+ * about 383 points. The application drains the queue after every read. */
+#define LIDAR_QUEUE_CAPACITY 384u
 
 typedef struct {
     float angle_deg;          /* Corrected angle in [0, 360). */

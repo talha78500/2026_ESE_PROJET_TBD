@@ -3,6 +3,11 @@
 #include "motor.h"
 #include "servo.h"
 #include "lidar_app.h"
+#include "localization.h"
+#include "approach.h"
+#include "color_id.h"
+#include "color_reader.h"
+#include "mission_robot.h"
 #include "power.h"
 #include "battery.h"
 #include "ota.h"
@@ -105,6 +110,7 @@ static int cmd_stop(int argc, char **argv){
     motor_id_t id;
 
     if (argc == 1 || (argc == 2 && strcmp(argv[1], "all") == 0)) {
+        mission_robot_stop();
         motor_stop_all();
         printf("Tous les moteurs arretes\r\n");
         return 0;
@@ -408,13 +414,165 @@ static int cmd_odom(int argc, char **argv){
         printf("[ODOM] Odometrie et compteurs remis a zero\r\n");
         return 0;
     }
+    if (argc == 5 && strcmp(argv[1], "set") == 0) {
+        float x, y, deg;
+        if (parse_float(argv[2], &x) && parse_float(argv[3], &y) && parse_float(argv[4], &deg)) {
+            motor_set_pose(x, y, deg * (3.14159265f / 180.0f));
+            motor_print_odom();
+            return 0;
+        }
+    }
     if (argc != 1) {
-        printf("Usage : odom [reset]\r\n");
+        printf("Usage : odom [reset | set x_mm y_mm cap_deg]\r\n");
         return -1;
     }
 
     motor_print_odom();
     return 0;
+}
+
+/* Memoire des canettes, pour les essais en console.
+ * TODO : taille de la table, zones de depot et decalage LiDAR a mesurer.
+ * Les bornes sont volontairement tres larges : aucun rejet pres des murs. */
+static loc_t s_loc;
+static bool  s_loc_ready = false;
+
+static void cans_reset_memory(void){
+    const loc_config_t cfg = {
+        .min_x_mm = -5000.0f, .max_x_mm = 5000.0f,
+        .min_y_mm = -5000.0f, .max_y_mm = 5000.0f,
+        .wall_margin_mm     = 30.0f,
+        .lidar_offset_mm    = 58.359f,
+        .can_radius_mm      = 22.0f,
+        .assoc_threshold_mm = 100.0f,
+        .lidar_mirrored     = false,
+    };
+    /* les zones de depot saisies a la console sont conservees */
+    loc_zone_t zones[LOC_MAX_ZONES];
+    memcpy(zones, s_loc.zones, sizeof zones);
+    loc_init(&s_loc, &cfg);
+    memcpy(s_loc.zones, zones, sizeof zones);
+    s_loc_ready = true;
+}
+
+static int cmd_cans(int argc, char **argv){
+    if (argc == 2 && strcmp(argv[1], "reset") == 0) {
+        cans_reset_memory();
+        printf("[CANS] Memoire videe\r\n");
+        return 0;
+    }
+    if (argc != 1) {
+        printf("Usage : cans [reset]\r\n");
+        return -1;
+    }
+    if (!s_loc_ready) {
+        cans_reset_memory();
+    }
+    if (motor_is_moving()) {
+        printf("[CANS] Robot en mouvement : attendre l'arret\r\n");
+        return -1;
+    }
+
+    lidar_cans_result_t res = lidar_app_get_cans();
+    if (res.status != LIDAR_CANS_VALID) {
+        const char *why = (res.status == LIDAR_CANS_TOO_MANY)   ? "plus de 3 groupes"
+                        : (res.status == LIDAR_CANS_INCOMPLETE) ? "tour incomplet"
+                                                                : "pas de scan (lidar start ?)";
+        printf("[CANS] Pas de resultat : %s\r\n", why);
+        return -1;
+    }
+
+    loc_detection_t dets[LIDAR_CAN_CAPACITY];
+    printf("[CANS] %u detection(s)\r\n", (unsigned)res.count);
+    for (size_t i = 0; i < res.count; ++i) {
+        dets[i] = (loc_detection_t){ res.cans[i].bearing_deg, res.cans[i].distance_mm };
+        printf("  angle=%.1f deg  distance=%.0f mm\r\n",
+               (double)dets[i].bearing_deg, (double)dets[i].distance_mm);
+    }
+
+    const motor_odom_t *odom = motor_get_odom();
+    const loc_pose_t pose = { odom->x_mm, odom->y_mm, odom->theta_rad };
+    (void)loc_update_from_scan(&s_loc, &pose, dets, res.count);
+
+    printf("[CANS] Positions memorisees sur la table :\r\n");
+    for (int k = 0; k < LOC_MAX_CANS; ++k) {
+        if (s_loc.cans[k].used) {
+            printf("  canette %d : X=%.0f  Y=%.0f mm\r\n",
+                   k, (double)s_loc.cans[k].x_mm, (double)s_loc.cans[k].y_mm);
+        }
+    }
+    return 0;
+}
+
+#define GOTO_DEFAULT_STANDOFF_MM 200.0f   /* TODO : mesurer la position de la pince */
+
+static int cmd_goto(int argc, char **argv){
+    float standoff = GOTO_DEFAULT_STANDOFF_MM;
+    if (argc > 2 || (argc == 2 && (!parse_float(argv[1], &standoff) || standoff < 100.0f))) {
+        printf("Usage : goto [distance_arret_mm >= 100]\r\n");
+        return -1;
+    }
+
+    const motor_odom_t *odom = motor_get_odom();
+    const loc_pose_t pose = { odom->x_mm, odom->y_mm, odom->theta_rad };
+    int k = s_loc_ready ? loc_select_nearest(&s_loc, &pose) : -1;
+    if (k < 0) {
+        printf("[GOTO] Aucune canette memorisee : taper 'cans' d'abord\r\n");
+        return -1;
+    }
+    if (!approach_start(s_loc.cans[k].x_mm, s_loc.cans[k].y_mm, standoff)) {
+        printf("[GOTO] Refuse (robot en mouvement, cible trop loin ou moteurs en veille)\r\n");
+        return -1;
+    }
+    return 0;
+}
+
+static int cmd_color(int argc, char **argv){
+    (void)argv;
+    if (argc != 1) {
+        printf("Usage : color\r\n");
+        return -1;
+    }
+    uint16_t c, r, g, b;
+    if (!color_reader_raw(&c, &r, &g, &b)) {
+        printf("[COLOR] Pas de mesure (capteur absent ou pas pret, reessayer)\r\n");
+        return -1;
+    }
+    static const char *const names[] = { "incertaine", "ROUGE", "VERTE", "BLEUE" };
+    printf("[COLOR] clear=%u R=%u G=%u B=%u -> %s\r\n",
+           c, r, g, b, names[color_id_classify(c, r, g, b)]);
+    return 0;
+}
+
+static int cmd_mission(int argc, char **argv){
+    if (argc == 2 && strcmp(argv[1], "stop") == 0) {
+        mission_robot_stop();
+        return 0;
+    }
+    if (argc == 5 && strcmp(argv[1], "zone") == 0) {
+        float x, y;
+        int i = (strcmp(argv[2], "r") == 0) ? 0 : (strcmp(argv[2], "g") == 0) ? 1 : -1;
+        if (i >= 0 && parse_float(argv[3], &x) && parse_float(argv[4], &y)) {
+            s_loc.zones[i] = (loc_zone_t){ x, y, 100.0f,   /* TODO : rayon reel */
+                                           (i == 0) ? LOC_COLOR_RED : LOC_COLOR_GREEN, false };
+            printf("[MISSION] Zone %s en X=%.0f Y=%.0f\r\n", argv[2], (double)x, (double)y);
+            return 0;
+        }
+    }
+    if (argc == 2 && strcmp(argv[1], "start") == 0) {
+        cans_reset_memory();
+        if (!mission_robot_start(&s_loc)) {
+            printf("[MISSION] Refuse (deja lancee ou LiDAR indisponible)\r\n");
+            return -1;
+        }
+        return 0;
+    }
+    if (argc == 1) {
+        printf("[MISSION] Etat : %s\r\n", mission_robot_state());
+        return 0;
+    }
+    printf("Usage : mission [start | stop | zone r|g x_mm y_mm]\r\n");
+    return -1;
 }
 
 static int cmd_pid(int argc, char **argv){
@@ -632,10 +790,14 @@ static const shell_cmd_t s_cmds[] = {
     { "turn",     "turn <angle_deg> [vit 1..1000]", "Rotation PID sur place (deg)",   cmd_turn     },
     { "trim",     "trim [-500..500]",            "Affiche/regle correction M1 vs M2", cmd_trim     },
     { "bias",     "bias [-200..200]",            "Corrige derive G/D roues (mm/tick)", cmd_bias    },
-    { "odom",     "odom [reset]",                "Pose (X,Y,Cap) + ticks M1 vs M2",   cmd_odom     },
+    { "odom",     "odom [reset|set x y deg]",     "Pose (X,Y,Cap) + ticks M1 vs M2",   cmd_odom     },
     { "pid",      "pid [kp ki kd | reset]",      "Affiche/regle gains PID",           cmd_pid      },
     { "servo",    "servo [open|close|off|<1|2> <deg>]", "Pilote servos / pince canette", cmd_servo  },
     { "lidar",    "lidar [start|stop|status|pwm|hz]",   "Pilote LiDAR YDLIDAR X2",     cmd_lidar  },
+    { "cans",     "cans [reset]",                "Canettes detectees + position table", cmd_cans },
+    { "goto",     "goto [arret_mm]",             "Va vers la canette la plus proche", cmd_goto },
+    { "color",    "color",                       "Mesure brute du capteur couleur",   cmd_color },
+    { "mission",  "mission [start|stop|zone]",   "FSM de mission complete",           cmd_mission },
     { "stop",     "stop [1|2|all]",              "Arret en roue libre",               cmd_stop     },
     { "brake",    "brake <1|2|all>",             "Arret avec frein",                  cmd_brake    },
     { "status",   "status",                      "Diagnostic moteurs + odom + trim",  cmd_status   },

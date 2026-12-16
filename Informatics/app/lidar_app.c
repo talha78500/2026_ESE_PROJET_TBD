@@ -70,6 +70,7 @@ static uint32_t s_start_tick_ms = 0U;
 static uint8_t s_rev_ctrl_div = 0U;
 static uint32_t s_next_chunk_tick_ms = 0U;
 static uint32_t s_next_status_tick_ms = 0U;
+static uint32_t s_last_losses = 0U;
 
 static void put_u16_le(uint8_t *dst, uint16_t val)
 {
@@ -353,12 +354,25 @@ void lidar_app_process(void)
     uint32_t now_ms = HAL_GetTick();
     bsp_lidar_process();
 
+    /* Des octets ou des points perdus rendent le tour en cours inexploitable. */
+    uint32_t losses = lidar_get_stats().dropped_points +
+                      bsp_lidar_g4_get_ring_drops() +
+                      bsp_lidar_g4_get_uart_errors();
+    if (losses != s_last_losses) {
+        s_last_losses = losses;
+        lidar_cans_reset();
+    }
+
     /* Drain ring buffer cleanly even after transient burst without overflowing lidar queue. */
     for (uint32_t pass = 0U; pass < 4U; ++pass) {
         int rc = lidar_process();
+        if (rc < 0) {
+            lidar_cans_reset();
+        }
         lidar_point_t pt;
         while (lidar_get_point(&pt)) {
             collect_point(&pt, now_ms);
+            lidar_cans_feed(&pt, now_ms);   /* y compris les retours manquants */
         }
         if (rc <= 0) {
             break;
@@ -403,6 +417,7 @@ bool lidar_app_start(void)
     s_last_rev_tick_ms = 0U;
     s_rev_ctrl_div = 0U;
     s_start_tick_ms = HAL_GetTick();
+    lidar_cans_reset();
 
     s_auto_speed = true;
     s_stream_enabled = true;
@@ -420,6 +435,7 @@ void lidar_app_stop(void)
     s_tx_active = false;
     s_duty_permille = 0U;
     bsp_lidar_motor_set_duty(0U);
+    lidar_cans_reset();
     if (s_initialized) {
         s_next_status_tick_ms = HAL_GetTick();
     }
@@ -441,6 +457,7 @@ bool lidar_app_set_duty(uint16_t duty_permille)
     s_running = (duty_permille > 0U);
     if (!s_running) {
         s_tx_active = false;
+        lidar_cans_reset();
     } else {
         s_last_rev_tick_ms = 0U;
         s_start_tick_ms = HAL_GetTick();
@@ -472,6 +489,11 @@ void lidar_app_set_stream(bool enabled)
     } else if (s_initialized) {
         s_next_status_tick_ms = HAL_GetTick();
     }
+}
+
+lidar_cans_result_t lidar_app_get_cans(void)
+{
+    return lidar_cans_get_result(HAL_GetTick());
 }
 
 void lidar_app_print_diagnostics(void)

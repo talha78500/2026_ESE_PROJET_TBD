@@ -70,6 +70,8 @@ static int32_t         s_speed_ticks_acc[MOTOR_COUNT];
 static uint32_t        s_speed_dt_acc;
 static bool            s_enabled;
 static move_ctrl_t     s_move;
+static uint32_t        s_move_id;
+static bool            s_move_completed;
 
 static bool id_valid(motor_id_t id){
     return ((unsigned)id < MOTOR_COUNT) && (s_info[id].state != MOTOR_STATE_UNINIT);
@@ -280,6 +282,7 @@ static void move_step(uint32_t now){
             int32_t eff_avg = (int32_t)lroundf(0.5f * (move_eff_progress(MOTOR_1) + move_eff_progress(MOTOR_2)));
 
             motor_stop_all();
+            s_move_completed = true;
             if (is_turn) {
                 float avg_deg = (float)dir * motor_ticks_to_deg(eff_avg);
                 printf("\r\n[MOTOR] Rotation terminee : %.1f deg (M1: %ld ticks, M2: %ld ticks)\r\n",
@@ -571,6 +574,13 @@ void motor_reset_odom(void){
     s_odom = (motor_odom_t){ 0 };
 }
 
+void motor_set_pose(float x_mm, float y_mm, float theta_rad){
+    s_odom.x_mm      = x_mm;
+    s_odom.y_mm      = y_mm;
+    s_odom.theta_rad = wrap_pi(theta_rad);
+    s_odom.theta_deg = s_odom.theta_rad * (180.0f / MOVE_PI_F);
+}
+
 static void print_trim_and_balance_summary(void){
     int32_t half   = s_trim_permille / 2;
     float   f1     = (float)(1000 - half) / 1000.0f;
@@ -702,6 +712,8 @@ static bool start_trajectory(bool is_turn,
     refresh_encoders_and_speeds(now);
 
     if (!is_cruise && (target_ticks <= 0)) target_ticks = 1;
+    s_move_id++;
+    s_move_completed = false;
 
     uint16_t speed = (speed_permille == 0) ? MOTOR_MOVE_DEFAULT_SPEED : speed_permille;
     if (speed > MOTOR_DRV_DUTY_MAX) speed = MOTOR_DRV_DUTY_MAX;
@@ -761,6 +773,14 @@ bool motor_turn_angle_deg(int32_t angle_deg, uint16_t speed_permille){
     return start_trajectory(true, false, dir,
                             spin, (int8_t)(-spin * MOTOR_CHASSIS_M2_SIGN),
                             target_ticks, speed_permille);
+}
+
+uint32_t motor_get_move_id(void){
+    return s_move_id;
+}
+
+bool motor_last_move_completed(void){
+    return s_move_completed;
 }
 
 bool motor_is_moving(void){

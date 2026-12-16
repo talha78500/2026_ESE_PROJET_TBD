@@ -191,6 +191,9 @@ const motor_odom_t* motor_get_odom(void);
 /** @brief Remet a zero l'odometrie (x, y, cap et compteurs de comparaison M1/M2) */
 void motor_reset_odom(void);
 
+/** @brief Impose la pose du robot (mm, mm, radians), par exemple au depart sur la table */
+void motor_set_pose(float x_mm, float y_mm, float theta_rad);
+
 /** @brief Affiche l'odometrie, la comparaison encodeurs M1/M2 et la suggestion de trim */
 void motor_print_odom(void);
 
@@ -228,5 +231,11 @@ bool motor_turn_angle_deg(int32_t angle_deg, uint16_t speed_permille);
 
 /** @brief Indique si un deplacement en distance est actuellement en cours */
 bool motor_is_moving(void);
+
+/** @brief Numero du dernier mouvement lance (move / turn / cruise) */
+uint32_t motor_get_move_id(void);
+
+/** @brief true seulement si le dernier mouvement est alle au bout (ni stop, ni blocage) */
+bool motor_last_move_completed(void);
 
 #endif /* APP_MOTOR_H */

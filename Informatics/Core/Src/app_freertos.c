@@ -28,6 +28,8 @@
 #include "power.h"
 #include "motor.h"
 #include "lidar_app.h"
+#include "approach.h"
+#include "mission_robot.h"
 #include "ota.h"
 #include "ia_drive.h"
 /* USER CODE END Includes */
@@ -94,6 +96,8 @@ static void RobotTask(void *arg){
         shell_process();
         ota_process();
         motor_update();
+        approach_process();
+        mission_robot_process();
         lidar_app_process();
         ia_drive_process();
         power_button_process();

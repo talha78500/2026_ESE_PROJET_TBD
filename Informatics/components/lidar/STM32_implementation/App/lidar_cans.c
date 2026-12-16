@@ -2,7 +2,8 @@
 
 #include <math.h>
 
-enum { SCAN_POINT_CAPACITY = 1024, SCAN_TIMEOUT_MS = 500, MAX_MISSED_RETURNS = 6 };
+/* 800 points : un tour a 4 Hz (vitesse minimale reglable) en donne environ 750. */
+enum { SCAN_POINT_CAPACITY = 800, SCAN_TIMEOUT_MS = 500, MAX_MISSED_RETURNS = 6 };
 
 /* Starting values for a 56 mm can and a scan plane above the border walls. */
 static const float max_range_mm = 400.0f;
