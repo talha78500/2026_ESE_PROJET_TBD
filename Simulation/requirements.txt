@@ -1,0 +1,7 @@
+gymnasium==1.4.0
+numpy==2.5.5
+stable_baselines3==2.9.2
+torch==2.15.0
+onnx==1.23.2
+onnxruntime==1.32.0
+pygame==2.6.1

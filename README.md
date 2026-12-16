@@ -26,6 +26,7 @@
 - [Procédure de test de la carte](#procédure-de-test-de-la-carte)
 - [Mise à jour OTA (PC → BLE → nRF52840 & STM32G431)](#mise-à-jour-ota-pc--ble--nrf52840--stm32g431)
 - [Contrôle moteurs : odométrie 2D, PID différentiel et calibration `trim` via BLE](#contrôle-moteurs--odométrie-2d-pid-différentiel-et-calibration-trim-via-ble)
+- [IA embarquée : conduite par apprentissage par renforcement (PPO)](#ia-embarquée--conduite-par-apprentissage-par-renforcement-ppo)
 
 ---
 
@@ -270,5 +271,99 @@ Le module `Informatics/app/motor.c` intègre une boucle d'asservissement et de s
 > [!NOTE]
 > **Branchement USB-C à chaud sur batterie :** le PCB intègre une diode idéale anti-retour (`Q1` `MMDT2907A` + `Q2` `DMP1045U-7`) isolant le Boost 5V de `J3` ainsi qu'un MOSFET `Q3` (`DMN313DLT-7`) qui tire automatiquement la broche `OTG` du BQ25896 à `0 V` dès qu'une tension `VBUS` USB-C est présente, tandis que le `+3.3V` (`PS1`) est alimenté depuis `SYS`. Il reste recommandé de lancer `charge` juste après le branchement USB-C et `boost` après débranchement.
 
+---
 
+## IA embarquée : conduite par apprentissage par renforcement (PPO)
 
+### 1. Principe
+
+Le robot est conduit vers une canette par un **petit réseau de neurones** entraîné en simulation, puis exécuté directement sur la STM32G431 :
+
+* **Entraînement (PC, Python)** : un robot simulé joue des millions de pas dans une arène de 3 m × 2 m. L'algorithme **PPO** (*Proximal Policy Optimization*, bibliothèque `stable-baselines3`) ajuste le réseau pour maximiser des points : se rapprocher de la cible rapporte, attraper la canette donne +10, toucher un mur ou une autre canette donne −10, et chaque pas coûte un peu.
+* **Inférence (STM32, C)** : le réseau entraîné n'est qu'environ 5 800 poids. Ils sont quantifiés en `int8` dans un fichier C, compilés dans la Flash, et le calcul (multiplications, additions, `tanh`) est écrit à la main, sans bibliothèque externe.
+
+```
+Simulation/robot_env.py ─► train.py (PPO) ─► ppo_robot_v8_bon.zip ─► quantifier_int8.py ─► robot_poids_int8.h
+        le monde              l'apprentissage       le cerveau             float → int8          compilé dans le firmware
+```
+
+### 2. Le réseau
+
+| | |
+|---|---|
+| Architecture | **20 → 64 → 64 → 6**, activation `tanh` (acteur PPO `MlpPolicy`) |
+| Entrées (20) | distance cible (m), angle cible (rad, + = gauche), capteur avant (0..0,30 m), bras ouverts (1 si cible < 35 cm), 16 secteurs LiDAR de 22,5° (distance mini par secteur, ≤ 2 m) |
+| Sorties (6) | un score par action : `0` droit, `1` gauche, `2` droite, `3` pivot G, `4` pivot D, `5` recul. On applique l'action au plus grand score |
+| Quantification | `int8` symétrique, une échelle par neurone : `y[j] = échelle[j] · Σ w_int8[j,i]·x[i] + biais[j]` |
+| Taille | ~6 Ko de poids (contre 24 Ko en `float32` + 6 Ko de bibliothèque X-CUBE-AI) |
+| Temps de calcul | ~600 µs par décision à 170 MHz (0,6 % de la période de 100 ms) |
+| Validation | 20/20 vecteurs de test identiques au modèle PC ; 98,6 % de décisions identiques en simulation ; 91/100 parties gagnées en int8 contre 92/100 en float |
+
+### 3. Intégration dans le firmware
+
+L'IA est un module App découpé en deux fichiers :
+
+| Fichier | Rôle |
+|---|---|
+| `Informatics/app/ia_policy.c/.h` | **Le cerveau** : `20 nombres → action`. Que des maths, aucun accès au matériel |
+| `Informatics/app/ia_drive.c/.h` | **Le corps** : prépare les 20 entrées (odométrie de `motor.c`, secteurs LiDAR de `lidar_app.c`), appelle `ia_policy`, traduit l'action en vitesses de roues (avec le `trim` de l'équipe) et commande la pince (`servo.c`) |
+| `Informatics/components/ai/robot_poids_int8.h` | Les poids, **générés** par `Simulation/quantifier_int8.py` |
+
+`ia_drive_process()` est appelée par `RobotTask` (`Core/Src/app_freertos.c`, bloc `USER CODE`) toutes les 5 ms. Elle n'agit que toutes les **100 ms**, la même période que la simulation. `lidar_app.c` lui transmet chaque point par un crochet (`ia_drive_lidar_point`, `ia_drive_lidar_scan_end`).
+
+**Mode autonome (`ia auto`)** : une machine à états entoure le réseau.
+
+```
+CHERCHE ──(canette vue au LiDAR)──► APPROCHE ──(arrivé)──► SAISIE ──► "CANETTE ATTRAPEE"
+pivots par petits pas              l'IA conduit ; pince      pince fermée
+                                    ouverte à < 35 cm
+```
+
+La détection des canettes est du code classique, pas de l'IA : on cherche dans le LiDAR un objet isolé de 2,5 à 11 cm de large, entre 15 cm et 1,5 m. Le réseau, lui, ne fait que conduire vers le point visé.
+
+### 4. Commandes shell
+
+| Commande | Effet |
+|---|---|
+| `ia` | Autotest : rejoue les 20 vecteurs de test et affiche le temps de calcul |
+| `ia obs` | Affiche les 20 entrées, les canettes détectées et l'action choisie, **sans bouger** |
+| `ia go <mm> <deg>` | Va vers un point (ex. `ia go 1000 30` : 1 m, 30° à gauche) |
+| `ia auto` | Cherche une canette, l'approche et l'attrape avec la pince |
+| `ia stop` (ou `stop`) | Arrêt immédiat |
+| `ia lidar <+1\|-1> <deg>` | Sens et orientation du LiDAR (le 0° du X2 est à l'arrière : `ia lidar 1 180`, à confirmer) |
+| `ia vit <lent> <rapide>` | Pour-mille de PWM correspondant à 0,10 et 0,15 m/s (défaut `620 750`) |
+| `ia log <0\|1\|2>` | `0` silencieux, `1` une ligne lisible par décision, `2` mode dataset (lignes `@D` / `@E` pour le cockpit) |
+
+Le robot s'arrête seul sur `ARRIVE`, `CANETTE ATTRAPEE`, après 60 s, ou si aucune canette n'est trouvée après un tour.
+
+**Dataset réel** : l'onglet **« Dataset IA »** du cockpit (`Informatics/ota/stm32_ble_ota.html`) lance des épisodes en Bluetooth, enregistre chaque décision et permet de les étiqueter réussi / raté (+1 / −1) avec la raison de l'échec. Export JSONL / CSV.
+
+### 5. Reproduire l'entraînement
+
+Tout est dans `Simulation/` (Python 3.12) :
+
+```powershell
+cd Simulation
+python -m venv .venv
+.venv\Scripts\pip install -r requirements.txt
+.venv\Scripts\python train.py 1000000        # entraîne -> ppo_robot.zip (+ bilan sur 100 parties)
+.venv\Scripts\python watch.py                # regarder le cerveau jouer (pygame)
+.venv\Scripts\python export_onnx.py          # export ONNX + vecteurs de test (test_vecteurs_*.csv)
+.venv\Scripts\python quantifier_int8.py ppo_robot.zip   # écrit ../Informatics/components/ai/robot_poids_int8.h
+```
+
+Puis recompiler le firmware en **Release** et flasher (ou OTA). La commande `ia` doit afficher `20/20 identiques`.
+
+| Script | Rôle |
+|---|---|
+| `robot_env.py` | Environnement Gymnasium : géométrie réelle du robot (mesures Onshape), LiDAR X2 simulé (bruit, zone aveugle < 12 cm, points invalides), obstacles, récompense |
+| `train.py` / `train_live.py` | Entraînement PPO, sans affichage (8 simulations en parallèle) ou en le regardant |
+| `watch.py`, `viewer.py` | Visualisation pygame d'un cerveau entraîné |
+| `mission.py` | Mission complète simulée (plusieurs canettes, tri par couleur) |
+| `export_onnx.py` | Export de l'acteur en ONNX, vérification, génération des vecteurs de test |
+| `quantifier_int8.py` | Quantification int8 et génération du `.h`, avec vérification |
+| `terminal_robot.ps1` | Terminal série pour parler au robot par le ST-Link |
+| `ppo_robot_v8_bon.zip` | **Le cerveau actuellement flashé sur le robot** |
+
+> [!NOTE]
+> **Limites connues :** le réseau n'a vu que des distances < 3,6 m (arène 3 × 2 m) ; au-delà il se comporte mal, d'où le plafond à 2,5 m dans `ia_drive.c`. La conduite est en boucle ouverte (PWM, sans PID de vitesse) : une légère dérive reste, corrigée par le réseau à chaque pas. La détection de canettes au LiDAR confond les canettes avec d'autres petits objets (pieds de meubles) : tester sur un sol dégagé.
