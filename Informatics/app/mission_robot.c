@@ -3,6 +3,7 @@
 #include <stdio.h>
 
 #include "approach.h"
+#include "ia_drive.h"
 #include "color_reader.h"
 #include "lidar_app.h"
 #include "motor.h"
@@ -13,6 +14,11 @@
 #define SCAN_SETTLE_MS   600U   /* le tour doit avoir commence robot arrete */
 
 static bool s_used_approach;    /* le mouvement en cours vient de approach */
+static bool s_use_ia;           /* go_to conduit par l'IA au lieu de approach ('ia nav on') */
+static bool s_used_ia;          /* le mouvement en cours vient de l'IA */
+
+void mission_robot_set_ia(bool on) { s_use_ia = on; }
+bool mission_robot_uses_ia(void)   { return s_use_ia; }
 
 static void op_pose(void *ctx, loc_pose_t *pose)
 {
@@ -46,7 +52,9 @@ static mission_result_t op_scan(void *ctx, uint32_t since_ms, loc_detection_t *d
 static bool op_go_to(void *ctx, float x_mm, float y_mm, float standoff_mm)
 {
     (void)ctx;
-    s_used_approach = true;
+    s_used_ia = s_use_ia;
+    s_used_approach = !s_use_ia;
+    if (s_use_ia) return ia_drive_goto(x_mm, y_mm, standoff_mm);
     return approach_start(x_mm, y_mm, standoff_mm);
 }
 
@@ -54,6 +62,7 @@ static bool op_turn(void *ctx, int deg)
 {
     (void)ctx;
     s_used_approach = false;
+    s_used_ia = false;
     return motor_turn_angle_deg(deg, SPEED_PERMILLE);
 }
 
@@ -61,12 +70,18 @@ static bool op_back(void *ctx, int mm)
 {
     (void)ctx;
     s_used_approach = false;
+    s_used_ia = false;
     return motor_move_distance_mm(-mm, SPEED_PERMILLE);
 }
 
 static mission_result_t op_motion(void *ctx)
 {
     (void)ctx;
+    if (s_used_ia) {
+        int r = ia_drive_resultat();
+        if (r == 0) return MISSION_BUSY;
+        return (r > 0) ? MISSION_OK : MISSION_FAIL;
+    }
     if (s_used_approach) {
         if (approach_is_active()) return MISSION_BUSY;
         return approach_succeeded() ? MISSION_OK : MISSION_FAIL;
@@ -78,6 +93,7 @@ static mission_result_t op_motion(void *ctx)
 static void op_stop(void *ctx)
 {
     (void)ctx;
+    ia_drive_stop();
     motor_stop_all();
 }
 

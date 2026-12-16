@@ -34,6 +34,16 @@
 #define SERVO_GRIPPER_MASK_DEFAULT  0x03U
 #endif
 
+/* Anti pic de courant : les servos rejoignent leur consigne progressivement (rampe)
+ * au lieu de sauter d'un coup, et le servo 2 de la pince demarre apres le servo 1.
+ * SERVO_RAMP_US_PER_S = 0 -> mouvement instantane (ancien comportement). */
+#ifndef SERVO_RAMP_US_PER_S
+#define SERVO_RAMP_US_PER_S         3000U   /* 3000 us/s : ~90 deg en 0,33 s (plage 500..2500 us) */
+#endif
+#ifndef SERVO_STAGGER_MS
+#define SERVO_STAGGER_MS            150U    /* decalage entre S1 et S2 pour open/close de la pince */
+#endif
+
 typedef enum {
     SERVO_1 = 0,
     SERVO_2,
@@ -64,7 +74,10 @@ bool servo_init(TIM_HandleTypeDef *htim_pwm);
 /** @brief Positionne un servomoteur en degres (0..SERVO_ANGLE_MAX_DEG) */
 bool servo_set_angle(servo_id_t id, uint16_t angle_deg);
 
-/** @brief Positionne un servomoteur directement par largeur d'impulsion en us (0 = relache) */
+/** @brief A appeler periodiquement (RobotTask, 5 ms) : fait avancer les rampes des servos */
+void servo_process(void);
+
+/** @brief Positionne un servomoteur directement par largeur d'impulsion en us (0 = relache, sans rampe) */
 bool servo_set_pulse_us(servo_id_t id, uint16_t pulse_us);
 
 /** @brief Relache un servomoteur (coupe les impulsions PWM) */

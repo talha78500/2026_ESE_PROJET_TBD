@@ -270,7 +270,12 @@ static int cmd_ia(int argc, char **argv){
         ia_drive_set_speeds((int16_t)a, (int16_t)b); printf("OK\r\n"); return 0;
     }
     if (strcmp(argv[1], "log") == 0 && argc == 3) { ia_drive_set_log(argv[2][0] - '0'); return 0; }
-    printf("Usage : ia | ia auto | ia go <mm> <deg> | ia stop | ia obs | ia lidar <+1|-1> <deg> | ia vit <lent> <rapide> | ia log <0|1|2>\r\n");
+    if (strcmp(argv[1], "nav") == 0) {
+        if (argc == 3) mission_robot_set_ia(strcmp(argv[2], "on") == 0);
+        printf("Mission : trajets par %s\r\n", mission_robot_uses_ia() ? "l'IA" : "approach (rotation + ligne droite)");
+        return 0;
+    }
+    printf("Usage : ia | ia auto | ia go <mm> <deg> | ia stop | ia obs | ia lidar <+1|-1> <deg> | ia vit <lent> <rapide> | ia log <0|1|2> | ia nav <on|off>\r\n");
     return 0;
 }
 

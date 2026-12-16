@@ -7,6 +7,13 @@ static servo_info_t    s_info[SERVO_COUNT];
 static uint8_t         s_gripper_mask  = SERVO_GRIPPER_MASK_DEFAULT;
 static gripper_state_t s_gripper_state = GRIPPER_STATE_RELEASED;
 
+/* Rampe : impulsion reellement envoyee (s_cur_us, 0 = rien envoye) et consigne (s_tgt_us).
+ * Le mouvement ne commence qu'a partir de s_start_ms (decalage S1 / S2). */
+static uint16_t        s_cur_us[SERVO_COUNT];
+static uint16_t        s_tgt_us[SERVO_COUNT];
+static uint32_t        s_start_ms[SERVO_COUNT];
+static uint32_t        s_last_ms;
+
 static bool id_valid(servo_id_t id)
 {
     return ((unsigned)id < SERVO_COUNT) && s_info[id].initialized;
@@ -94,17 +101,57 @@ bool servo_init(TIM_HandleTypeDef *htim_pwm)
     return true;
 }
 
-bool servo_set_angle(servo_id_t id, uint16_t angle_deg)
+static void output_us(servo_id_t id, uint16_t us)
+{
+    servo_drv_set_pulse_us(&s_drv[id], us);
+    s_cur_us[id]        = servo_drv_get_pulse_us(&s_drv[id]);
+    s_info[id].pulse_us = s_cur_us[id];
+}
+
+/* Fixe la consigne ; le mouvement est fait par servo_process() a partir de now + delay_ms. */
+static bool move_to(servo_id_t id, uint16_t angle_deg, uint32_t delay_ms)
 {
     if (!id_valid(id) || (angle_deg > SERVO_ANGLE_MAX_DEG)) return false;
 
-    uint16_t us = angle_to_us(&s_info[id], angle_deg);
-    servo_drv_set_pulse_us(&s_drv[id], us);
+    s_tgt_us[id]         = angle_to_us(&s_info[id], angle_deg);
+    s_start_ms[id]       = HAL_GetTick() + delay_ms;
     s_info[id].attached  = true;
-    s_info[id].angle_deg = angle_deg;
-    s_info[id].pulse_us  = servo_drv_get_pulse_us(&s_drv[id]);
+    s_info[id].angle_deg = angle_deg;     /* angle = consigne (pour status / etat pince) */
+    if (SERVO_RAMP_US_PER_S == 0U && delay_ms == 0U) output_us(id, s_tgt_us[id]);
     refresh_gripper_state();
     return true;
+}
+
+bool servo_set_angle(servo_id_t id, uint16_t angle_deg)
+{
+    return move_to(id, angle_deg, 0U);
+}
+
+void servo_process(void)
+{
+    uint32_t now = HAL_GetTick();
+    uint32_t dt  = now - s_last_ms;
+    s_last_ms = now;
+
+    for (int i = 0; i < SERVO_COUNT; i++) {
+        if (!s_info[i].initialized || !s_info[i].attached || s_tgt_us[i] == 0U) continue;
+        if ((int32_t)(now - s_start_ms[i]) < 0) continue;            /* decalage pas encore ecoule */
+        if (s_cur_us[i] == s_tgt_us[i]) continue;
+
+        /* Premier mouvement apres un relachement : position inconnue -> on envoie la consigne. */
+        if (s_cur_us[i] == 0U || SERVO_RAMP_US_PER_S == 0U) {
+            output_us((servo_id_t)i, s_tgt_us[i]);
+            continue;
+        }
+        uint32_t pas = (SERVO_RAMP_US_PER_S * dt) / 1000U;
+        if (pas == 0U) pas = 1U;
+        int32_t ecart = (int32_t)s_tgt_us[i] - (int32_t)s_cur_us[i];
+        if ((uint32_t)(ecart < 0 ? -ecart : ecart) <= pas) {
+            output_us((servo_id_t)i, s_tgt_us[i]);
+        } else {
+            output_us((servo_id_t)i, (uint16_t)((int32_t)s_cur_us[i] + (ecart > 0 ? (int32_t)pas : -(int32_t)pas)));
+        }
+    }
 }
 
 bool servo_set_pulse_us(servo_id_t id, uint16_t pulse_us)
@@ -120,9 +167,9 @@ bool servo_set_pulse_us(servo_id_t id, uint16_t pulse_us)
         return false;
     }
 
-    servo_drv_set_pulse_us(&s_drv[id], pulse_us);
+    output_us(id, pulse_us);              /* reglage direct en us : sans rampe */
+    s_tgt_us[id]         = s_cur_us[id];
     s_info[id].attached  = true;
-    s_info[id].pulse_us  = servo_drv_get_pulse_us(&s_drv[id]);
     s_info[id].angle_deg = us_to_angle(&s_info[id], s_info[id].pulse_us);
     refresh_gripper_state();
     return true;
@@ -134,6 +181,8 @@ void servo_release(servo_id_t id)
     servo_drv_release(&s_drv[id]);
     s_info[id].attached = false;
     s_info[id].pulse_us = 0U;
+    s_cur_us[id]        = 0U;
+    s_tgt_us[id]        = 0U;
     refresh_gripper_state();
 }
 
@@ -202,26 +251,30 @@ bool servo_close(servo_id_t id)
     return servo_set_angle(id, s_info[id].close_deg);
 }
 
-bool servo_gripper_open(void)
+/* Pince : les servos du masque demarrent l'un apres l'autre (SERVO_STAGGER_MS)
+ * pour ne pas additionner leurs pics de courant sur le 5 V. */
+static bool gripper_move(bool open)
 {
     bool ok = true;
+    uint32_t delay = 0U;
     for (int i = 0; i < SERVO_COUNT; i++) {
-        if ((s_gripper_mask & (1U << i)) != 0U) {
-            if (!servo_open((servo_id_t)i)) ok = false;
-        }
+        if ((s_gripper_mask & (1U << i)) == 0U) continue;
+        if (!id_valid((servo_id_t)i)) { ok = false; continue; }
+        uint16_t deg = open ? s_info[i].open_deg : s_info[i].close_deg;
+        if (!move_to((servo_id_t)i, deg, delay)) ok = false;
+        delay += SERVO_STAGGER_MS;
     }
     return ok;
 }
 
+bool servo_gripper_open(void)
+{
+    return gripper_move(true);
+}
+
 bool servo_gripper_close(void)
 {
-    bool ok = true;
-    for (int i = 0; i < SERVO_COUNT; i++) {
-        if ((s_gripper_mask & (1U << i)) != 0U) {
-            if (!servo_close((servo_id_t)i)) ok = false;
-        }
-    }
-    return ok;
+    return gripper_move(false);
 }
 
 gripper_state_t servo_get_gripper_state(void)

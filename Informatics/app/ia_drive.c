@@ -49,7 +49,9 @@ static const char *const k_noms[IA_N_ACTIONS] = {
 
 /* ---- Etat ---- */
 static bool     s_actif;
-static float    s_cible_x_mm, s_cible_y_mm;      /* repere odometrie (reset au depart) */
+static float    s_cible_x_mm, s_cible_y_mm;      /* repere odometrie (reset au depart, sauf ia_drive_goto) */
+static float    s_standoff_m;                     /* 0 = critere de la simulation (canette dans la pince) */
+static int      s_resultat;                       /* 0 en cours, 1 arrive, -1 echec (lu par la navigation) */
 static uint32_t s_t_derniere, s_t_depart;
 static int      s_log = 1;          /* 0 = rien, 1 = texte, 2 = dataset (@D / @E) */
 static uint32_t s_t0_log;            /* origine des temps du log dataset */
@@ -65,8 +67,8 @@ static float    s_sect_cours[N_SECTEURS];
 static float    s_avant_cours;
 static float    s_sect[N_SECTEURS];
 static float    s_avant;
-static int8_t   s_lidar_sens   = -1;     /* X2 : angles croissants en sens horaire -> -1. A VERIFIER (ia lidar) */
-static float    s_lidar_offset = 0.0f;   /* deg : orientation du 0 du LiDAR vs l'avant du robot. A VERIFIER */
+static int8_t   s_lidar_sens   = 1;      /* reglage 'ia lidar 1 180' : le 0 du X2 est a l'arriere. A CONFIRMER */
+static float    s_lidar_offset = 180.0f; /* deg : orientation du 0 du LiDAR vs l'avant du robot */
 
 /* ---- Mode autonome (PROVISOIRE, en attendant la carte d'Amr) ---- */
 #define DIST_IA_MAX_M     2.5f      /* l'IA n'a vu que 3 m x 2 m : au-dela elle deraille */
@@ -86,6 +88,8 @@ static uint32_t s_t_etat;
 static int      s_pas_recherche;
 static float    s_theta_cumul, s_theta_prec;
 static bool     s_pince_ouverte;
+static bool     s_bras_relaches;   /* auto : servos relaches pendant la recherche (anti pic de courant) */
+static bool     s_tient_canette;   /* auto : canette serree -> ne pas relacher a l'arret */
 
 /* objet en cours de segmentation (repere robot, deg / m) */
 static bool  c_on;
@@ -257,6 +261,8 @@ void ia_drive_start(float dist_mm, float angle_deg)
 {
     if (ia_policy_init() != 0) { printf("IA : reseau indisponible\r\n"); return; }
     motor_reset_odom();
+    s_standoff_m = 0.0f;
+    s_resultat = 0;
     float a = angle_deg * PI_F / 180.0f;
     s_cible_x_mm = dist_mm * cosf(a);
     s_cible_y_mm = dist_mm * sinf(a);
@@ -269,12 +275,37 @@ void ia_drive_start(float dist_mm, float angle_deg)
            (int)s_cible_x_mm, (int)s_cible_y_mm);
 }
 
+/* Pour la navigation (mission d'Amr) : l'IA conduit jusqu'a un point du repere odometrie,
+ * SANS remettre l'odometrie a zero (la localisation des canettes en depend).
+ * standoff_mm : s'arreter a cette distance du point (centre des roues -> point), comme approach. */
+bool ia_drive_goto(float x_mm, float y_mm, float standoff_mm)
+{
+    if (ia_policy_init() != 0) { printf("IA : reseau indisponible\r\n"); return false; }
+    s_cible_x_mm = x_mm;
+    s_cible_y_mm = y_mm;
+    s_standoff_m = (standoff_mm > 0.0f) ? standoff_mm * 0.001f : 0.0f;
+    s_resultat = 0;
+    s_t_depart = s_t_derniere = HAL_GetTick();
+    s_auto = AUTO_OFF;
+    s_actif = true;
+    s_t0_log = s_t_depart;
+    evt("START_NAV", (int)x_mm, (int)y_mm);
+    printf("[IA] navigation vers x=%d y=%d mm (arret a %d mm)\r\n", (int)x_mm, (int)y_mm, (int)standoff_mm);
+    return true;
+}
+
+int ia_drive_resultat(void) { return s_actif ? 0 : s_resultat; }
+
 void ia_drive_auto(void)
 {
     if (ia_policy_init() != 0) { printf("IA : reseau indisponible\r\n"); return; }
     motor_reset_odom();
-    servo_gripper_close();                 /* bras rentres pendant la recherche */
+    s_standoff_m = 0.0f;
+    s_resultat = 0;
+    servo_gripper_close();                 /* bras rentres, puis relaches pendant la recherche */
     s_pince_ouverte = false;
+    s_bras_relaches = false;
+    s_tient_canette = false;
     s_auto = AUTO_CHERCHE;
     s_pas_recherche = 0;
     s_theta_cumul = 0.0f;
@@ -288,7 +319,12 @@ void ia_drive_auto(void)
 
 void ia_drive_stop(void)
 {
-    if (s_actif) { motor_stop_all(); evt("END", 0, 0); }
+    if (s_actif) {
+        if (s_resultat == 0) s_resultat = -1;   /* arret avant l'arrivee = echec */
+        motor_stop_all();
+        evt("END", 0, 0);
+        if (s_auto != AUTO_OFF && !s_tient_canette) servo_release_all();   /* economise le 5 V */
+    }
     s_actif = false;
     s_auto = AUTO_OFF;
 }
@@ -301,8 +337,20 @@ static int pas_ia(void)
     float obs[IA_N_ENTREES], xl, yl;
     construire_obs(obs, &xl, &yl);
 
+    /* Arrivee pour la navigation : a la distance demandee du point, a peu pres face a lui */
+    if (s_standoff_m > 0.0f) {
+        float d = sqrtf(xl * xl + yl * yl);
+        if (d <= s_standoff_m && (xl > 0.0f && fabsf(yl) < 0.35f * xl)) {   /* < ~20 deg */
+            motor_stop_all();
+            s_resultat = 1;
+            printf("[IA] arrive a %d mm du point\r\n", (int)(d * 1000.0f));
+            evt("ARRIVE", (int)(xl * 1000.0f), (int)(yl * 1000.0f));
+            return 1;
+        }
+    }
     /* Arrivee : cible devant le capteur couleur, centree entre les bras (cible_dans_la_pince) */
-    if (xl > 0.0f && xl < DIST_LECTURE_M && fabsf(yl) < TOL_LATERALE_M) {
+    else if (xl > 0.0f && xl < DIST_LECTURE_M && fabsf(yl) < TOL_LATERALE_M) {
+        s_resultat = 1;
         motor_stop_all();
         printf("IA : ARRIVE (x=%d y=%d mm)\r\n", (int)(xl * 1000.0f), (int)(yl * 1000.0f));
         evt("ARRIVE", (int)(xl * 1000.0f), (int)(yl * 1000.0f));
@@ -400,6 +448,10 @@ void ia_drive_process(void)
         break;
     }
     case AUTO_CHERCHE:
+        if (!s_bras_relaches && now - s_t_depart > 800U) {   /* bras rentres : on coupe les servos */
+            servo_release_all();
+            s_bras_relaches = true;
+        }
         pas_recherche(now);
         break;
     case AUTO_APPROCHE: {
@@ -420,12 +472,14 @@ void ia_drive_process(void)
             servo_gripper_close();
             s_pince_ouverte = false;
             s_auto = AUTO_SAISIE;
+            s_tient_canette = true;            /* on garde la pince serree */
             s_t_etat = now;
         }
         break;
     }
     case AUTO_SAISIE:
         if (now - s_t_etat > 800U) {       /* laisse le temps aux servos de fermer */
+            s_resultat = 1;
             ia_drive_stop();
             printf("IA auto : CANETTE ATTRAPEE\r\n");
             evt("CATCH", 0, 0);

@@ -17,6 +17,10 @@ void ia_drive_start(float dist_mm, float angle_deg);
  * PROVISOIRE : detection simple (petit objet isole de 2,5 a 11 cm), en attendant la carte d'Amr. */
 void ia_drive_auto(void);
 void ia_drive_stop(void);
+/* Navigation : conduit jusqu'a (x,y) du repere odometrie sans le remettre a zero, arret a standoff_mm. */
+bool ia_drive_goto(float x_mm, float y_mm, float standoff_mm);
+/* Resultat du dernier trajet : 0 en cours, 1 arrive, -1 echec (stop, timeout, erreur). */
+int ia_drive_resultat(void);
 bool ia_drive_is_active(void);
 
 /* A appeler dans RobotTask (toutes les ~5 ms). Ne fait rien si inactif. */

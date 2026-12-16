@@ -69,10 +69,16 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     app/ota.c
     app/shell.c
     bsp/uart_console.c
-    # IA : inference int8 ecrite a la main (poids dans components/ai/robot_poids_int8.h)
-    app/ia_policy.c
-    app/ia_drive.c
 )
+
+# IA : inference int8 ecrite a la main (poids dans components/ai/robot_poids_int8.h).
+# -DTBD_AVEC_IA=OFF compile le firmware SANS IA (fonctions vides) pour comparer avec / sans IA.
+option(TBD_AVEC_IA "Inclure l'IA embarquee (ia_drive + ia_policy)" ON)
+if(TBD_AVEC_IA)
+    target_sources(${CMAKE_PROJECT_NAME} PRIVATE app/ia_policy.c app/ia_drive.c)
+else()
+    target_sources(${CMAKE_PROJECT_NAME} PRIVATE app/ia_stub.c)
+endif()
 
 # Add include paths
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE

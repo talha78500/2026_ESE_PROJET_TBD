@@ -27,6 +27,7 @@
 /* USER CODE BEGIN Includes */
 #include "power.h"
 #include "motor.h"
+#include "servo.h"
 #include "lidar_app.h"
 #include "approach.h"
 #include "mission_robot.h"
@@ -96,6 +97,7 @@ static void RobotTask(void *arg){
         shell_process();
         ota_process();
         motor_update();
+        servo_process();
         approach_process();
         mission_robot_process();
         lidar_app_process();
