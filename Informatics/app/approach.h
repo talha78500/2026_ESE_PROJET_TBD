@@ -23,4 +23,7 @@ void approach_process(void);
 /** @brief Indique si une approche est en cours */
 bool approach_is_active(void);
 
+/** @brief true si la derniere approche est arrivee au bout */
+bool approach_succeeded(void);
+
 #endif /* APP_APPROACH_H */

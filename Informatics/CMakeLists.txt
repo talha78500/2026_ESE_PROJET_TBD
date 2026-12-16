@@ -60,6 +60,12 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     app/lidar_app.c
     app/localization.c
     app/approach.c
+    app/mission.c
+    app/mission_robot.c
+    app/color_id.c
+    app/color_reader.c
+    bsp/apds9960.c
+    components/TOFF_couleur/app/color.c
     app/ota.c
     app/shell.c
     bsp/uart_console.c
@@ -74,6 +80,7 @@ target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
     ota
     components/lidar/STM32_implementation/App
     components/lidar/STM32_implementation/BSP
+    components/TOFF_couleur/app
 )
 
 # Add project symbols (macros)

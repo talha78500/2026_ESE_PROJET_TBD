@@ -7,13 +7,14 @@
 
 #define APPROACH_SPEED_PERMILLE   300U
 #define APPROACH_MIN_TURN_DEG     3.0f     /* en dessous, on ne tourne pas */
-#define APPROACH_MAX_TRAVEL_MM    600.0f   /* securite : le LiDAR voit a 400 mm au plus */
+#define APPROACH_MAX_TRAVEL_MM    1500.0f  /* securite. TODO : diagonale de la table */
 
 typedef enum { APPROACH_IDLE = 0, APPROACH_TURNING, APPROACH_DRIVING } approach_state_t;
 
 static approach_state_t s_state = APPROACH_IDLE;
 static uint32_t         s_move_id;      /* mouvement lance par l'approche */
 static float            s_x_mm, s_y_mm, s_standoff_mm;
+static bool             s_succeeded;
 
 static void current_aim(float *dist_mm, float *turn_deg)
 {
@@ -22,8 +23,9 @@ static void current_aim(float *dist_mm, float *turn_deg)
     loc_aim(&pose, s_x_mm, s_y_mm, dist_mm, turn_deg);
 }
 
-static void finish(const char *message)
+static void finish(const char *message, bool succeeded)
 {
+    s_succeeded = succeeded;
     s_state = APPROACH_IDLE;
     printf("\r\n[GOTO] %s\r\n", message);
 }
@@ -36,11 +38,11 @@ static bool start_drive(void)
 
     int32_t travel = (int32_t)(dist - s_standoff_mm);
     if (travel <= 0) {
-        finish("Deja assez pres");
+        finish("Deja assez pres", true);
         return true;
     }
     if (!motor_move_distance_mm(travel, APPROACH_SPEED_PERMILLE)) {
-        finish("Moteurs indisponibles");
+        finish("Moteurs indisponibles", false);
         return false;
     }
     s_move_id = motor_get_move_id();
@@ -51,6 +53,7 @@ static bool start_drive(void)
 bool approach_start(float x_mm, float y_mm, float standoff_mm)
 {
     if (s_state != APPROACH_IDLE || motor_is_moving()) return false;
+    s_succeeded = false;
 
     s_x_mm = x_mm;
     s_y_mm = y_mm;
@@ -78,22 +81,27 @@ void approach_process(void)
 
     /* Une autre commande a lance un mouvement : on lui laisse la main */
     if (motor_get_move_id() != s_move_id) {
-        finish("Annule par une autre commande");
+        finish("Annule par une autre commande", false);
         return;
     }
     if (motor_is_moving()) return;
 
     /* stop, blocage, batterie ou OTA : ne surtout pas enchainer */
     if (!motor_last_move_completed()) {
-        finish("Interrompu avant la fin");
+        finish("Interrompu avant la fin", false);
         return;
     }
 
     if (s_state == APPROACH_TURNING) {
         (void)start_drive();
     } else {
-        finish("Arrive");
+        finish("Arrive", true);
     }
+}
+
+bool approach_succeeded(void)
+{
+    return s_succeeded;
 }
 
 bool approach_is_active(void)
