@@ -1,4 +1,4 @@
-#include "shell.h"
+﻿#include "shell.h"
 #include "uart_console.h"
 #include "motor.h"
 #include "servo.h"
@@ -247,13 +247,14 @@ static int cmd_ota(int argc, char **argv){
  * ia obs                   : affiche les 20 entrees + l'action choisie (sans bouger)
  * ia lidar <+1|-1> <offset>: sens et decalage du 0 LiDAR vs l'avant du robot
  * ia vit <lent> <rapide>   : pour-mille pour 0.10 et 0.15 m/s
- * ia log <0|1>             : affichage de chaque decision */
+ * ia log <0|1|2>             : affichage de chaque decision */
 static int cmd_ia(int argc, char **argv){
     float a, b;
     if (argc == 1) { ia_policy_autotest(); return 0; }
     if (strcmp(argv[1], "go") == 0 && argc == 4 && parse_float(argv[2], &a) && parse_float(argv[3], &b)) {
         ia_drive_start(a, b); return 0;
     }
+    if (strcmp(argv[1], "auto") == 0) { ia_drive_auto(); return 0; }
     if (strcmp(argv[1], "stop") == 0) { ia_drive_stop(); printf("IA arretee\r\n"); return 0; }
     if (strcmp(argv[1], "obs") == 0)  { ia_drive_print_obs(); return 0; }
     if (strcmp(argv[1], "lidar") == 0 && argc == 4 && parse_float(argv[2], &a) && parse_float(argv[3], &b)) {
@@ -262,8 +263,8 @@ static int cmd_ia(int argc, char **argv){
     if (strcmp(argv[1], "vit") == 0 && argc == 4 && parse_float(argv[2], &a) && parse_float(argv[3], &b)) {
         ia_drive_set_speeds((int16_t)a, (int16_t)b); printf("OK\r\n"); return 0;
     }
-    if (strcmp(argv[1], "log") == 0 && argc == 3) { ia_drive_set_verbose(argv[2][0] == '1'); return 0; }
-    printf("Usage : ia | ia go <mm> <deg> | ia stop | ia obs | ia lidar <+1|-1> <deg> | ia vit <lent> <rapide> | ia log <0|1>\r\n");
+    if (strcmp(argv[1], "log") == 0 && argc == 3) { ia_drive_set_log(argv[2][0] - '0'); return 0; }
+    printf("Usage : ia | ia auto | ia go <mm> <deg> | ia stop | ia obs | ia lidar <+1|-1> <deg> | ia vit <lent> <rapide> | ia log <0|1|2>\r\n");
     return 0;
 }
 
@@ -643,7 +644,7 @@ static const shell_cmd_t s_cmds[] = {
     { "battery",  "battery",                     "Diagnostic jauge de batterie",      cmd_battery  },
     { "charge",   "charge [off | ichg [iinlim]]", "Active/coupe la charge batterie", cmd_charge   },
     { "boost",    "boost",                       "Active le Boost 5V (OTG)",          cmd_boost    },
-    { "ia",       "ia",                          "IA : test | go <mm> <deg> | stop | obs", cmd_ia  },
+    { "ia",       "ia",                          "IA : test | auto | go <mm> <deg> | stop | obs", cmd_ia  },
     { "ota",      "ota",                        "Redemarre en mode OTA (UART3)",     cmd_ota      },
     { "shutdown", "shutdown",                    "Eteint le robot (Ship Mode)",       cmd_shutdown },
 };

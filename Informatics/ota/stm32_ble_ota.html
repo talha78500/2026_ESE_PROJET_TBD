@@ -470,6 +470,7 @@
         <button class="view-tab" type="button" data-view="drive">Pilotage &amp; Carte</button>
         <button class="view-tab" type="button" data-view="tune">Reglages &amp; Pince</button>
         <button class="view-tab" type="button" data-view="ota">OTA BLE</button>
+        <button class="view-tab" type="button" data-view="ia">Dataset IA</button>
       </div>
 
       <button id="btnEstop" class="btn-estop" type="button" title="Raccourci clavier : Espace">STOP</button>
@@ -896,6 +897,141 @@
           <div class="sub" style="margin-bottom:4px;">Journal OTA</div>
           <pre id="otaLog"></pre>
         </div>
+      </div>
+    </section>
+
+    <!-- ============ PLEINE LARGEUR : DATASET IA (tests reels etiquetes) ============ -->
+    <section class="card full-span sec-ia is-hidden" id="secIa">
+      <style>
+        #secIa .ia-grid { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(320px, 1.3fr) minmax(280px, 1fr); gap: 14px; }
+        @media (max-width: 1120px) { #secIa .ia-grid { grid-template-columns: 1fr; } }
+        #secIa .ia-box { background: #0f172a; border: 1px solid var(--border); border-radius: 10px; padding: 12px; min-width: 0; }
+        #secIa h3 { margin: 0 0 8px; font-size: 0.9rem; color: var(--text); }
+        #secIa .f { display: grid; grid-template-columns: 120px 1fr; gap: 6px 8px; align-items: center; font-size: 0.82rem; }
+        #secIa .f label { color: var(--muted); }
+        #secIa input[type=text], #secIa input[type=number], #secIa select, #secIa textarea {
+          background: #020617; color: var(--text); border: 1px solid var(--border); border-radius: 7px;
+          padding: 5px 7px; font: inherit; font-size: 0.82rem; width: 100%; box-sizing: border-box; }
+        #secIa textarea { min-height: 46px; resize: vertical; }
+        #secIa .big { font-size: 1.05rem; padding: 12px 10px; flex: 1; }
+        #secIa .btn-ok { background: #16a34a; color: #f0fdf4; }
+        #secIa .btn-ko { background: #dc2626; color: #fef2f2; }
+        #secIa .chips { display: flex; flex-wrap: wrap; gap: 5px; }
+        #secIa .chip { background: #1e293b; color: var(--muted); border: 1px solid var(--border); border-radius: 999px;
+          padding: 4px 9px; font-size: 0.75rem; font-weight: 500; }
+        #secIa .chip.on { background: rgba(239, 68, 68, 0.18); color: #fecaca; border-color: #ef4444; }
+        #secIa .kv { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 8px 0; }
+        #secIa .kv div { background: #020617; border: 1px solid var(--border); border-radius: 8px; padding: 6px; }
+        #secIa .kv b { display: block; font-size: 1rem; color: var(--text); font-variant-numeric: tabular-nums; }
+        #secIa .kv span { font-size: 0.7rem; color: var(--muted); }
+        #secIa canvas { width: 100%; height: 260px; background: #020617; border: 1px solid var(--border); border-radius: 8px; display: block; }
+        #secIa table { width: 100%; border-collapse: collapse; font-size: 0.78rem; }
+        #secIa th, #secIa td { text-align: left; padding: 5px 6px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+        #secIa th { color: var(--muted); font-weight: 600; }
+        #secIa .tbl { max-height: 280px; overflow: auto; margin-top: 8px; }
+        #secIa .lbl-p { color: var(--ok); font-weight: 700; }
+        #secIa .lbl-m { color: var(--err); font-weight: 700; }
+        #secIa .lbl-0 { color: var(--muted); }
+        #secIa .hint { font-size: 0.75rem; color: var(--muted); margin-top: 6px; }
+        #secIa .phase { font-size: 0.9rem; font-weight: 700; }
+      </style>
+
+      <div class="card-head">
+        <div class="row" style="gap:8px;">
+          <h2 style="margin:0;">8. Dataset IA &mdash; tests r&eacute;els &eacute;tiquet&eacute;s</h2>
+          <span id="iaPhase" class="badge">Pr&ecirc;t</span>
+          <span id="iaStats" class="badge">0 &eacute;pisode</span>
+        </div>
+        <span class="sub">Raccourcis (hors champ texte) : <b>Entr&eacute;e</b> lancer &middot; <b>+</b> r&eacute;ussi &middot; <b>&minus;</b> rat&eacute; &middot; <b>0</b> ignorer &middot; <b>Espace</b> STOP</span>
+      </div>
+
+      <div class="ia-grid">
+        <!-- 1. Reglages session + preparation de l'episode -->
+        <div class="ia-box">
+          <h3>1. Session (gard&eacute;e pour tous les &eacute;pisodes)</h3>
+          <div class="f">
+            <label for="iaOp">Op&eacute;rateur</label><input id="iaOp" type="text" placeholder="pr&eacute;nom" />
+            <label for="iaSol">Sol</label>
+            <select id="iaSol"><option>carrelage</option><option>lino</option><option>parquet</option><option>b&eacute;ton</option><option>moquette</option><option>table terrain</option><option>autre</option></select>
+            <label for="iaAlim">Alimentation</label>
+            <select id="iaAlim"><option>batterie</option><option>USB-C</option><option>batterie + USB-C</option></select>
+            <label for="iaPrep">Commandes avant</label>
+            <input id="iaPrep" type="text" value="lidar start; ia lidar 1 180" title="Envoy&eacute;es avant chaque &eacute;pisode, s&eacute;par&eacute;es par ;" />
+          </div>
+          <div class="hint">Les commandes avant sont renvoy&eacute;es &agrave; chaque &eacute;pisode (un reset de la carte les efface). Mets-y aussi la pince, ex. <code>servo cfg 1 20 120</code>.</div>
+
+          <h3 style="margin-top:14px;">2. &Eacute;pisode</h3>
+          <div class="f">
+            <label for="iaMode">Mode</label>
+            <select id="iaMode"><option value="auto">ia auto (cherche la canette)</option><option value="go">ia go (cible donn&eacute;e)</option></select>
+            <label for="iaGoD">go : distance (mm)</label><input id="iaGoD" type="number" value="1000" step="50" />
+            <label for="iaGoA">go : angle (&deg;, +G)</label><input id="iaGoA" type="number" value="0" step="5" />
+            <label for="iaCanD">Canette : dist (cm)</label><input id="iaCanD" type="number" value="60" step="5" title="Mesur&eacute;e au m&egrave;tre, du centre du robot" />
+            <label for="iaCanA">Canette : angle (&deg;)</label><input id="iaCanA" type="number" value="0" step="5" title="+ = &agrave; gauche du robot" />
+            <label for="iaObst">Obstacles</label><input id="iaObst" type="number" value="0" min="0" step="1" title="Autres objets &agrave; moins de 1,5 m" />
+            <label for="iaSetupNote">D&eacute;cor</label><input id="iaSetupNote" type="text" placeholder="ex. canette derri&egrave;re une bo&icirc;te, mur &agrave; 40 cm" />
+          </div>
+          <div class="row" style="margin-top:10px;">
+            <button id="iaStart" class="link-act big" type="button" disabled>&#9654; Lancer l'&eacute;pisode</button>
+            <button id="iaStop" class="link-act secondary" type="button" disabled>&#9632; Stop</button>
+          </div>
+        </div>
+
+        <!-- 2. Direct -->
+        <div class="ia-box">
+          <h3>3. En direct</h3>
+          <div class="kv">
+            <div><b id="iaKSteps">0</b><span>d&eacute;cisions</span></div>
+            <div><b id="iaKAct">&ndash;</b><span>action</span></div>
+            <div><b id="iaKDist">&ndash;</b><span>dist. cible (mm)</span></div>
+            <div><b id="iaKAng">&ndash;</b><span>angle cible (&deg;)</span></div>
+            <div><b id="iaKAv">&ndash;</b><span>capteur avant (mm)</span></div>
+            <div><b id="iaKBras">&ndash;</b><span>bras ouverts</span></div>
+            <div><b id="iaKTime">0.0</b><span>dur&eacute;e (s)</span></div>
+            <div><b id="iaKEvt">&ndash;</b><span>dernier &eacute;v&eacute;nement</span></div>
+          </div>
+          <canvas id="iaCanvas" width="640" height="320"></canvas>
+          <div class="hint">Trajectoire (odom&eacute;trie, d&eacute;part en 0,0, avant = vers la droite). Point rouge = canette d&eacute;tect&eacute;e, carr&eacute; jaune = canette d&eacute;clar&eacute;e.</div>
+        </div>
+
+        <!-- 3. Resultat -->
+        <div class="ia-box">
+          <h3>4. R&eacute;sultat de l'&eacute;pisode</h3>
+          <div class="phase" id="iaOutcome">&ndash;</div>
+          <div class="row" style="margin:10px 0;">
+            <button id="iaPlus" class="big btn-ok" type="button" disabled>+1 Attrap&eacute;e</button>
+            <button id="iaMinus" class="big btn-ko" type="button" disabled>&minus;1 Rat&eacute;e</button>
+          </div>
+          <button id="iaZero" class="secondary btn-sm" type="button" disabled>0 &middot; Ignorer (test invalide)</button>
+          <div class="sub" style="margin:10px 0 5px;">Pourquoi c'est rat&eacute; (plusieurs possibles)</div>
+          <div class="chips" id="iaReasons"></div>
+          <div class="f" style="margin-top:10px;">
+            <label for="iaErrCm">&Eacute;cart final (cm)</label><input id="iaErrCm" type="number" step="0.5" placeholder="canette &harr; centre pince" />
+            <label for="iaNote">Commentaire</label><textarea id="iaNote" placeholder="ce qui s'est pass&eacute;"></textarea>
+          </div>
+        </div>
+      </div>
+
+      <!-- Liste + export -->
+      <div class="ia-box" style="margin-top:14px;">
+        <div class="card-head" style="margin-bottom:0;">
+          <h3 style="margin:0;">5. &Eacute;pisodes enregistr&eacute;s</h3>
+          <div class="row">
+            <button id="iaDir" class="secondary btn-sm" type="button" title="Chaque &eacute;pisode est &eacute;crit en .json dans ce dossier (Chrome/Edge)">Dossier d'enregistrement&hellip;</button>
+            <span id="iaDirName" class="sub">(aucun : export manuel)</span>
+            <button id="iaExpJsonl" class="btn-sm" type="button">Exporter JSONL</button>
+            <button id="iaExpCsv" class="btn-sm" type="button">Exporter CSV (pas)</button>
+            <button id="iaExpSum" class="secondary btn-sm" type="button">CSV r&eacute;sum&eacute;</button>
+            <button id="iaClear" class="secondary btn-sm" type="button">Tout effacer</button>
+          </div>
+        </div>
+        <div class="tbl">
+          <table>
+            <thead><tr><th>#</th><th>Heure</th><th>Mode</th><th>Canette</th><th>Obst.</th><th>Pas</th><th>Dur&eacute;e</th><th>Fin (robot)</th><th>&Eacute;tiquette</th><th>Raisons</th><th>Commentaire</th><th></th></tr></thead>
+            <tbody id="iaRows"></tbody>
+          </table>
+        </div>
+        <div class="hint">Format d'une ligne du robot (<code>ia log 2</code>) : <code>@D,ms,&eacute;tat,o0..o19 (&times;1000),action,x_mm,y_mm,theta_mrad</code> et <code>@E,ms,NOM,a,b</code>. Les &eacute;pisodes restent dans le navigateur (localStorage) tant que tu n'effaces pas.</div>
       </div>
     </section>
   </main>
@@ -1907,6 +2043,10 @@
       for (const raw of parts) {
         const line = raw.replace(/\r/g, "").replace(/^(?:> )+/, "").trimEnd();
         if (line.length === 0) continue;
+        if (line.startsWith("@D,") || line.startsWith("@E,")) {
+          if (window.iaDataset) window.iaDataset.onLine(line);
+          if (line.startsWith("@D,")) continue;   /* 10 lignes/s : pas dans la console */
+        }
         const kind = parseShellLine(line);
         const hide = $("chkHideTlm").checked && (kind === 1 && performance.now() < hideUntil);
         if (!hide) {
@@ -2713,8 +2853,9 @@
         const showTune = (v === "all" || v === "tune");
         const showOta = (v === "all" || v === "ota");
 
-        $("colLeft").classList.toggle("is-hidden", v === "ota");
-        $("colMain").classList.toggle("is-hidden", v === "ota");
+        $("colLeft").classList.toggle("is-hidden", v === "ota" || v === "ia");
+        $("colMain").classList.toggle("is-hidden", v === "ota" || v === "ia");
+        $("secIa").classList.toggle("is-hidden", v !== "ia");
 
         document.querySelectorAll(".sec-drive").forEach((el) => {
           const visible = el.classList.contains("sec-tune") ? (showDrive || showTune) : showDrive;
@@ -3000,6 +3141,304 @@
     drawChart();
     setupPolling();
     con("Cockpit pret : connecte-toi en Bluetooth (BLE) ou lance Simulation.", "c-sys");
+  </script>
+<!-- ================= Onglet Dataset IA ================= -->
+  <script>
+    "use strict";
+    (function () {
+      const ACTIONS = ["droit", "gauche", "droite", "pivot G", "pivot D", "recul"];
+      const REASONS = ["pas vue", "mauvaise cible", "collision", "canette poussée", "mal centrée",
+                       "pince trop tôt", "pince trop tard", "pince n'a pas serré", "timeout",
+                       "tourne en rond", "LiDAR faux", "odométrie fausse", "autre"];
+      const ENDS = { CATCH: "attrapée (robot)", ARRIVE: "arrivé", TIMEOUT: "temps écoulé",
+                     NOCAN: "aucune canette vue", ERR: "erreur réseau", END: "arrêté" };
+      const LS_KEY = "tbd_ia_dataset_v1";
+      const LS_SESSION = "tbd_ia_session_v1";
+      const $i = (id) => document.getElementById(id);
+
+      let episodes = [];
+      try { episodes = JSON.parse(localStorage.getItem(LS_KEY) || "[]"); } catch (_) { episodes = []; }
+      let cur = null;          // episode en cours (pas encore etiquete)
+      let phase = "idle";      // idle | run | label
+      let dirHandle = null;
+
+      /* ---------- session gardee entre les rechargements ---------- */
+      const SESSION_FIELDS = ["iaOp", "iaSol", "iaAlim", "iaPrep", "iaMode", "iaGoD", "iaGoA", "iaCanD", "iaCanA", "iaObst"];
+      try {
+        const s = JSON.parse(localStorage.getItem(LS_SESSION) || "{}");
+        for (const id of SESSION_FIELDS) if (s[id] !== undefined) $i(id).value = s[id];
+      } catch (_) {}
+      function saveSession() {
+        const s = {};
+        for (const id of SESSION_FIELDS) s[id] = $i(id).value;
+        try { localStorage.setItem(LS_SESSION, JSON.stringify(s)); } catch (_) {}
+      }
+      SESSION_FIELDS.forEach((id) => $i(id).addEventListener("change", saveSession));
+
+      function persist() {
+        try { localStorage.setItem(LS_KEY, JSON.stringify(episodes)); }
+        catch (_) { con("Dataset IA : stockage navigateur plein, exporte puis efface.", "c-err"); }
+      }
+
+      /* ---------- raisons ---------- */
+      const reasonBox = $i("iaReasons");
+      REASONS.forEach((r) => {
+        const b = document.createElement("button");
+        b.type = "button"; b.className = "chip"; b.textContent = r;
+        b.addEventListener("click", () => b.classList.toggle("on"));
+        reasonBox.appendChild(b);
+      });
+      const selectedReasons = () => [...reasonBox.querySelectorAll(".chip.on")].map((b) => b.textContent);
+      const clearReasons = () => reasonBox.querySelectorAll(".chip").forEach((b) => b.classList.remove("on"));
+
+      /* ---------- phases ---------- */
+      function setPhase(p, text) {
+        phase = p;
+        const badge = $i("iaPhase");
+        badge.className = "badge" + (p === "run" ? " warn" : p === "label" ? " ok" : "");
+        badge.textContent = text || (p === "run" ? "En cours" : p === "label" ? "À étiqueter" : "Prêt");
+        ["iaPlus", "iaMinus", "iaZero"].forEach((id) => { $i(id).disabled = (p !== "label"); });
+      }
+
+      function updateStats() {
+        const lab = episodes.filter((e) => e.label === 1 || e.label === -1);
+        const ok = lab.filter((e) => e.label === 1).length;
+        const pct = lab.length ? Math.round(100 * ok / lab.length) : 0;
+        $i("iaStats").textContent = `${episodes.length} épisode${episodes.length > 1 ? "s" : ""} · ${ok}/${lab.length} réussis (${pct} %)`;
+      }
+
+      /* ---------- lancement ---------- */
+      async function startEpisode() {
+        if (!link) { con("Dataset IA : pas connecté au robot.", "c-err"); return; }
+        if (phase === "run") return;
+        if (phase === "label" && cur) { con("Dataset IA : étiquette d'abord l'épisode précédent (+1 / -1 / 0).", "c-err"); return; }
+        saveSession();
+        const mode = $i("iaMode").value;
+        const goD = Number($i("iaGoD").value) || 0, goA = Number($i("iaGoA").value) || 0;
+        cur = {
+          id: (episodes.reduce((m, e) => Math.max(m, e.id || 0), 0) + 1),
+          date: new Date().toISOString(),
+          session: { operateur: $i("iaOp").value, sol: $i("iaSol").value, alim: $i("iaAlim").value, prep: $i("iaPrep").value },
+          setup: { mode, go_mm: mode === "go" ? goD : null, go_deg: mode === "go" ? goA : null,
+                   canette_cm: Number($i("iaCanD").value), canette_deg: Number($i("iaCanA").value),
+                   obstacles: Number($i("iaObst").value), decor: $i("iaSetupNote").value },
+          steps: [], events: [], fin: null, label: null, raisons: [], ecart_cm: null, commentaire: ""
+        };
+        resetLive();
+        setPhase("run");
+        $i("iaOutcome").textContent = "En cours…";
+        const prep = $i("iaPrep").value.split(";").map((s) => s.trim()).filter(Boolean);
+        for (const c of prep) await sendCmd(c);
+        await sendCmd("ia log 2");
+        await sendCmd(mode === "go" ? `ia go ${goD} ${goA}` : "ia auto");
+      }
+
+      function stopEpisode() { if (link) sendCmd("ia stop"); }
+
+      /* ---------- reception des lignes du robot ---------- */
+      function onLine(line) {
+        if (!cur || phase !== "run") return;
+        const p = line.split(",");
+        if (p[0] === "@D" && p.length >= 27) {
+          const n = p.map(Number);
+          const st = { t: n[1], etat: n[2], obs: n.slice(3, 23).map((v) => v / 1000), action: n[23],
+                       x: n[24], y: n[25], th: n[26] / 1000 };
+          cur.steps.push(st);
+          showStep(st);
+        } else if (p[0] === "@E" && p.length >= 5) {
+          const ev = { t: Number(p[1]), nom: p[2], a: Number(p[3]), b: Number(p[4]) };
+          cur.events.push(ev);
+          $i("iaKEvt").textContent = ev.nom;
+          if (ev.nom === "CAN") { live.can = [ev.a, ev.b]; drawLive(); }
+          if (ev.nom === "START_GO") { live.can = [ev.a, ev.b]; drawLive(); }
+          if (ENDS[ev.nom] && !(cur.fin && ev.nom === "END")) cur.fin = ev.nom;
+          if (ev.nom === "END") endEpisode();
+        }
+      }
+      window.iaDataset = { onLine };
+
+      function endEpisode() {
+        const dur = cur.steps.length ? cur.steps[cur.steps.length - 1].t / 1000 : 0;
+        const fin = cur.fin || "END";
+        $i("iaOutcome").textContent = `Fin : ${ENDS[fin] || fin} · ${cur.steps.length} décisions · ${dur.toFixed(1)} s. Attrapée ?`;
+        setPhase("label");
+        clearReasons();
+        if (fin === "TIMEOUT") reasonBox.querySelectorAll(".chip").forEach((b) => { if (b.textContent === "timeout") b.classList.add("on"); });
+        if (fin === "NOCAN") reasonBox.querySelectorAll(".chip").forEach((b) => { if (b.textContent === "pas vue") b.classList.add("on"); });
+      }
+
+      async function labelEpisode(val) {
+        if (phase !== "label" || !cur) return;
+        cur.label = val;
+        cur.raisons = val === 1 ? [] : selectedReasons();
+        const e = $i("iaErrCm").value;
+        cur.ecart_cm = e === "" ? null : Number(e);
+        cur.commentaire = $i("iaNote").value;
+        episodes.push(cur);
+        persist();
+        await writeToDir(cur);
+        con(`Dataset IA : épisode #${cur.id} enregistré (${val > 0 ? "+1" : val < 0 ? "-1" : "0"}, ${cur.steps.length} pas).`, "c-sys");
+        cur = null;
+        $i("iaErrCm").value = ""; $i("iaNote").value = ""; clearReasons();
+        $i("iaOutcome").textContent = "–";
+        setPhase("idle");
+        renderRows(); updateStats();
+      }
+
+      /* ---------- direct ---------- */
+      const live = { pts: [], can: null };
+      function resetLive() {
+        live.pts = []; live.can = null;
+        ["iaKAct", "iaKDist", "iaKAng", "iaKAv", "iaKBras", "iaKEvt"].forEach((id) => { $i(id).textContent = "–"; });
+        $i("iaKSteps").textContent = "0"; $i("iaKTime").textContent = "0.0";
+        drawLive();
+      }
+      function showStep(st) {
+        $i("iaKSteps").textContent = cur.steps.length;
+        $i("iaKAct").textContent = ACTIONS[st.action] ?? st.action;
+        $i("iaKDist").textContent = Math.round(st.obs[0] * 1000);
+        $i("iaKAng").textContent = Math.round(st.obs[1] * 180 / Math.PI);
+        $i("iaKAv").textContent = Math.round(st.obs[2] * 1000);
+        $i("iaKBras").textContent = st.obs[3] > 0.5 ? "oui" : "non";
+        $i("iaKTime").textContent = (st.t / 1000).toFixed(1);
+        live.pts.push([st.x, st.y, st.th]);
+        drawLive();
+      }
+      function drawLive() {
+        const cv = $i("iaCanvas"), ctx = cv.getContext("2d");
+        const W = cv.width, H = cv.height;
+        ctx.clearRect(0, 0, W, H);
+        const decl = (cur && cur.setup) ? [cur.setup.canette_cm * 10 * Math.cos(cur.setup.canette_deg * Math.PI / 180),
+                                          cur.setup.canette_cm * 10 * Math.sin(cur.setup.canette_deg * Math.PI / 180)] : null;
+        const all = live.pts.map((p) => [p[0], p[1]]).concat(live.can ? [live.can] : [], decl ? [decl] : [], [[0, 0]]);
+        let span = 600;
+        for (const [x, y] of all) span = Math.max(span, Math.abs(x) * 2 + 200, Math.abs(y) * 4 + 200);
+        const s = Math.min(W, H * 2) / span;
+        const X = (x) => W * 0.12 + x * s, Y = (y) => H / 2 - y * s;
+        ctx.strokeStyle = "#1e293b"; ctx.lineWidth = 1;
+        const step = span > 3000 ? 1000 : span > 1200 ? 500 : 200;
+        for (let g = -10000; g <= 10000; g += step) {
+          ctx.beginPath(); ctx.moveTo(X(g), 0); ctx.lineTo(X(g), H); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(0, Y(g)); ctx.lineTo(W, Y(g)); ctx.stroke();
+        }
+        ctx.fillStyle = "#94a3b8"; ctx.font = "11px sans-serif"; ctx.fillText(`grille ${step} mm`, 6, 14);
+        if (decl) { ctx.fillStyle = "#f59e0b"; ctx.fillRect(X(decl[0]) - 5, Y(decl[1]) - 5, 10, 10); }
+        if (live.can) { ctx.fillStyle = "#ef4444"; ctx.beginPath(); ctx.arc(X(live.can[0]), Y(live.can[1]), 6, 0, 7); ctx.fill(); }
+        if (live.pts.length) {
+          ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 2; ctx.beginPath();
+          live.pts.forEach(([x, y], k) => (k ? ctx.lineTo(X(x), Y(y)) : ctx.moveTo(X(x), Y(y))));
+          ctx.stroke();
+        }
+        const last = live.pts.length ? live.pts[live.pts.length - 1] : [0, 0, 0];
+        ctx.save(); ctx.translate(X(last[0]), Y(last[1])); ctx.rotate(-last[2]);
+        ctx.fillStyle = "#22c55e"; ctx.beginPath(); ctx.moveTo(14, 0); ctx.lineTo(-8, 8); ctx.lineTo(-8, -8); ctx.closePath(); ctx.fill();
+        ctx.restore();
+      }
+
+      /* ---------- tableau ---------- */
+      function renderRows() {
+        const tb = $i("iaRows");
+        tb.innerHTML = "";
+        [...episodes].reverse().forEach((e) => {
+          const tr = document.createElement("tr");
+          const dur = e.steps.length ? (e.steps[e.steps.length - 1].t / 1000).toFixed(1) + " s" : "–";
+          const lab = e.label === 1 ? ["+1", "lbl-p"] : e.label === -1 ? ["−1", "lbl-m"] : ["0", "lbl-0"];
+          const cells = [e.id, new Date(e.date).toLocaleTimeString(), e.setup.mode === "go" ? `go ${e.setup.go_mm}/${e.setup.go_deg}°` : "auto",
+                         `${e.setup.canette_cm} cm / ${e.setup.canette_deg}°`, e.setup.obstacles, e.steps.length, dur,
+                         ENDS[e.fin] || e.fin || "–", null, e.raisons.join(", "), e.commentaire];
+          cells.forEach((c, k) => {
+            const td = document.createElement("td");
+            if (k === 8) { td.textContent = lab[0]; td.className = lab[1]; }
+            else td.textContent = c ?? "";
+            tr.appendChild(td);
+          });
+          const td = document.createElement("td");
+          const del = document.createElement("button");
+          del.type = "button"; del.className = "secondary btn-sm"; del.textContent = "Suppr.";
+          del.addEventListener("click", () => {
+            if (!confirm(`Supprimer l'épisode #${e.id} ?`)) return;
+            episodes = episodes.filter((x) => x !== e); persist(); renderRows(); updateStats();
+          });
+          td.appendChild(del); tr.appendChild(td);
+          tb.appendChild(tr);
+        });
+      }
+
+      /* ---------- export ---------- */
+      function download(name, text, type) {
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob([text], { type }));
+        a.download = name; a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      }
+      const stamp = () => new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-");
+      const csvCell = (v) => { const s = v == null ? "" : String(v); return /[",;\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+
+      function exportJsonl() { download(`dataset_ia_${stamp()}.jsonl`, episodes.map((e) => JSON.stringify(e)).join("\n") + "\n", "application/x-ndjson"); }
+      function exportCsvSteps() {
+        const head = ["episode", "label", "fin", "mode", "pas", "t_ms", "etat"].concat([...Array(20).keys()].map((k) => `o${k}`), ["action", "x_mm", "y_mm", "theta_rad", "dernier"]);
+        const rows = [head.join(",")];
+        for (const e of episodes) e.steps.forEach((s, k) => {
+          rows.push([e.id, e.label, e.fin, e.setup.mode, k, s.t, s.etat, ...s.obs, s.action, s.x, s.y, s.th, k === e.steps.length - 1 ? 1 : 0].join(","));
+        });
+        download(`dataset_ia_pas_${stamp()}.csv`, rows.join("\n") + "\n", "text/csv");
+      }
+      function exportCsvSummary() {
+        const head = ["episode", "date", "operateur", "sol", "alim", "mode", "go_mm", "go_deg", "canette_cm", "canette_deg", "obstacles", "decor", "pas", "duree_s", "fin", "label", "raisons", "ecart_cm", "commentaire"];
+        const rows = [head.join(",")];
+        for (const e of episodes) {
+          const dur = e.steps.length ? e.steps[e.steps.length - 1].t / 1000 : 0;
+          rows.push([e.id, e.date, e.session.operateur, e.session.sol, e.session.alim, e.setup.mode, e.setup.go_mm, e.setup.go_deg,
+                     e.setup.canette_cm, e.setup.canette_deg, e.setup.obstacles, e.setup.decor, e.steps.length, dur.toFixed(1),
+                     e.fin, e.label, e.raisons.join(" | "), e.ecart_cm, e.commentaire].map(csvCell).join(","));
+        }
+        download(`dataset_ia_resume_${stamp()}.csv`, rows.join("\n") + "\n", "text/csv");
+      }
+
+      async function chooseDir() {
+        if (!window.showDirectoryPicker) { con("Dataset IA : choix de dossier indisponible (utilise Chrome ou Edge).", "c-err"); return; }
+        try {
+          dirHandle = await window.showDirectoryPicker({ mode: "readwrite" });
+          $i("iaDirName").textContent = `→ ${dirHandle.name}`;
+          for (const e of episodes) await writeToDir(e);
+        } catch (_) { /* annule */ }
+      }
+      async function writeToDir(e) {
+        if (!dirHandle) return;
+        try {
+          const fh = await dirHandle.getFileHandle(`episode_${String(e.id).padStart(4, "0")}.json`, { create: true });
+          const w = await fh.createWritable();
+          await w.write(JSON.stringify(e)); await w.close();
+        } catch (err) { con(`Dataset IA : écriture impossible (${err.message || err}).`, "c-err"); }
+      }
+
+      /* ---------- cablage ---------- */
+      $i("iaStart").addEventListener("click", startEpisode);
+      $i("iaStop").addEventListener("click", stopEpisode);
+      $i("iaPlus").addEventListener("click", () => labelEpisode(1));
+      $i("iaMinus").addEventListener("click", () => labelEpisode(-1));
+      $i("iaZero").addEventListener("click", () => labelEpisode(0));
+      $i("iaExpJsonl").addEventListener("click", exportJsonl);
+      $i("iaExpCsv").addEventListener("click", exportCsvSteps);
+      $i("iaExpSum").addEventListener("click", exportCsvSummary);
+      $i("iaDir").addEventListener("click", chooseDir);
+      $i("iaClear").addEventListener("click", () => {
+        if (!episodes.length) return;
+        if (!confirm(`Effacer les ${episodes.length} épisodes du navigateur ? (exporte avant !)`)) return;
+        episodes = []; persist(); renderRows(); updateStats();
+      });
+
+      document.addEventListener("keydown", (e) => {
+        if ($i("secIa").classList.contains("is-hidden")) return;
+        if (isTypingTarget(e)) return;
+        if (e.key === "Enter") { e.preventDefault(); startEpisode(); }
+        else if (e.key === "+" || e.key === "=") { e.preventDefault(); labelEpisode(1); }
+        else if (e.key === "-" || e.key === "_") { e.preventDefault(); labelEpisode(-1); }
+        else if (e.key === "0") { e.preventDefault(); labelEpisode(0); }
+      });
+
+      renderRows(); updateStats(); drawLive(); setPhase("idle");
+    })();
   </script>
 </body>
 </html>
