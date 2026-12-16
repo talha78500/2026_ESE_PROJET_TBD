@@ -1,0 +1,1213 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cockpit robot TBD</title>
+<style>
+:root{
+  --bench:#E8ECEF; --panel:#FFFFFF; --panel-2:#F4F6F8; --ink:#141B21; --muted:#5E6B75; --rule:#D3D9DE;
+  --graphite:#161D23; --graphite-2:#222B33; --on-graphite:#E9EEF2; --on-graphite-muted:#97A4AE;
+  --amber:#E8A317; --amber-ink:#3A2700; --go:#1C8F55; --fault:#CF3A34; --idle:#A9B3BB;
+  --m-auto:#2D6CB0; --m-iaauto:#6A4BD3; --m-tests:#C2410C; --m-iatests:#0F8B8D; --m-kpi:#3F4A54;
+  --accent:var(--m-auto);
+  --font-ui:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif;
+  --font-display:"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;
+  --font-mono:"Cascadia Mono","Cascadia Code",Consolas,ui-monospace,monospace;
+  --r:6px;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bench);color:var(--ink);font:14px/1.45 var(--font-ui);-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.mono{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+
+/* ---------- barre du haut ---------- */
+.top{height:56px;background:var(--graphite);color:var(--on-graphite);display:flex;align-items:center;gap:16px;padding:0 16px;position:sticky;top:0;z-index:20}
+.brand{font:600 17px/1 var(--font-display);letter-spacing:.2px;white-space:nowrap}
+.brand small{display:block;font:400 11px/1.3 var(--font-ui);color:var(--on-graphite-muted);letter-spacing:.4px}
+.seg{display:inline-flex;background:var(--graphite-2);border-radius:var(--r);padding:3px;gap:2px}
+.seg button{border:0;background:transparent;color:var(--on-graphite-muted);padding:6px 12px;border-radius:4px;cursor:pointer;white-space:nowrap}
+.seg button[aria-pressed="true"]{background:#33404A;color:#fff}
+.seg.light{background:var(--panel-2)}
+.seg.light button{color:var(--muted)}
+.seg.light button[aria-pressed="true"]{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.15)}
+.tbl{overflow-x:auto}
+.link-state{display:flex;align-items:center;gap:8px;color:var(--on-graphite-muted);font-size:13px;min-width:0}
+.link-state b{color:var(--on-graphite);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.spacer{flex:1}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--on-graphite-muted);white-space:nowrap}
+.chip b{color:var(--on-graphite);font-weight:600}
+.btn-top{border:1px solid #3A4651;background:transparent;color:var(--on-graphite);padding:7px 12px;border-radius:var(--r);cursor:pointer;white-space:nowrap}
+.btn-top:hover{background:var(--graphite-2)}
+.stop{border:0;background:var(--fault);color:#fff;font:700 14px/1 var(--font-display);letter-spacing:1px;padding:11px 18px;border-radius:var(--r);cursor:pointer;box-shadow:inset 0 -3px 0 rgba(0,0,0,.25)}
+.stop:active{transform:translateY(1px)}
+.stop kbd{font:500 10px var(--font-ui);opacity:.8;margin-left:6px;letter-spacing:0}
+
+/* ---------- rail de preparation (signature) ---------- */
+.rail{background:var(--panel);border-bottom:1px solid var(--rule);display:flex;align-items:center;gap:20px;padding:12px 16px;flex-wrap:wrap}
+.init{display:flex;align-items:center;gap:10px;border:0;background:var(--amber);color:var(--amber-ink);font:650 15px/1 var(--font-display);padding:12px 18px;border-radius:var(--r);cursor:pointer;box-shadow:inset 0 -3px 0 rgba(0,0,0,.18)}
+.init:disabled{opacity:.55;cursor:not-allowed}
+.init .sub{font:400 11px/1.2 var(--font-ui);opacity:.85;display:block;text-align:left}
+.steps{display:flex;align-items:stretch;gap:0;list-style:none;margin:0;padding:0;flex-wrap:wrap}
+.steps li{display:flex;align-items:center;gap:8px;padding:4px 14px 4px 0;margin-right:14px;border-right:1px solid var(--rule)}
+.steps li:last-child{border-right:0}
+.led{width:12px;height:12px;border-radius:50%;background:var(--idle);box-shadow:inset 0 0 0 2px rgba(0,0,0,.08);flex:none}
+.led.run{background:var(--amber);animation:pulse .8s ease-in-out infinite}
+.led.ok{background:var(--go)} .led.warn{background:var(--amber)} .led.err{background:var(--fault)}
+@keyframes pulse{50%{opacity:.35}}
+@media (prefers-reduced-motion:reduce){.led.run{animation:none}}
+.steps .lbl{font-size:12px;color:var(--muted);line-height:1.15}
+.steps .lbl b{display:block;color:var(--ink);font-weight:600;font-size:13px}
+.rail .flash-btn{margin-left:auto}
+
+/* ---------- onglets de mode ---------- */
+.modes{display:flex;gap:4px;padding:10px 16px 0;align-items:flex-end;flex-wrap:wrap}
+.mode{border:1px solid transparent;border-bottom:0;background:transparent;padding:10px 16px 11px;border-radius:var(--r) var(--r) 0 0;cursor:pointer;color:var(--muted);font-weight:600;position:relative}
+.mode::before{content:"";display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--c);margin-right:8px;vertical-align:1px}
+.mode[aria-selected="true"]{background:var(--panel);color:var(--ink);border-color:var(--rule)}
+.mode[aria-selected="true"]::after{content:"";position:absolute;left:0;right:0;top:-1px;height:3px;background:var(--c);border-radius:var(--r) var(--r) 0 0}
+.mode .tag{font:500 10px var(--font-ui);color:var(--muted);margin-left:6px;letter-spacing:.3px;text-transform:uppercase}
+.modes .right{margin-left:auto;display:flex;gap:8px;padding-bottom:8px}
+
+/* ---------- zone principale ---------- */
+main{display:grid;grid-template-columns:minmax(340px,430px) 1fr;gap:0;background:var(--panel);border-top:1px solid var(--rule);min-height:calc(100vh - 56px - 66px - 50px - 38px)}
+.win{border-right:1px solid var(--rule);padding:16px;overflow:auto;max-height:calc(100vh - 56px - 66px - 50px - 38px)}
+.win h2{font:650 18px/1.2 var(--font-display);margin:0 0 2px}
+.win .lead{color:var(--muted);margin:0 0 16px;font-size:13px}
+.view{position:relative;display:flex;flex-direction:column;min-width:0}
+.view-bar{display:flex;align-items:center;gap:12px;padding:8px 12px;border-bottom:1px solid var(--rule);font-size:12px;color:var(--muted);flex-wrap:wrap}
+.view-bar .mono{color:var(--ink)}
+canvas#map{flex:1;width:100%;min-height:320px;display:block;background:var(--panel-2);cursor:crosshair}
+
+/* ---------- briques de formulaire ---------- */
+.group{border-top:1px solid var(--rule);padding:14px 0}
+.group:first-of-type{border-top:0;padding-top:0}
+.group > .gt{font:600 12px var(--font-ui);text-transform:uppercase;letter-spacing:.6px;color:var(--muted);margin:0 0 10px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+.field{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
+.field input,.field select{width:100%}
+input[type=number],input[type=text],select,textarea{border:1px solid var(--rule);background:#fff;border-radius:var(--r);padding:7px 9px;min-width:0}
+input[type=number]{width:92px}
+input[type=range]{accent-color:var(--accent);flex:1;min-width:120px}
+.btn{border:1px solid var(--rule);background:#fff;padding:8px 12px;border-radius:var(--r);cursor:pointer;white-space:nowrap}
+.btn:hover:not(:disabled){border-color:#AEB8C0;background:var(--panel-2)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.btn.primary:hover:not(:disabled){filter:brightness(1.08);background:var(--accent)}
+.btn.big{padding:12px 18px;font-size:15px}
+.btn.good{background:var(--go);border-color:var(--go);color:#fff;font-weight:600}
+.btn.bad{background:var(--fault);border-color:var(--fault);color:#fff;font-weight:600}
+.hint{font-size:12px;color:var(--muted);margin:4px 0 0}
+.warnbox{border-left:3px solid var(--amber);background:#FFF8E8;padding:8px 10px;font-size:13px;margin:8px 0}
+.errbox{border-left:3px solid var(--fault);background:#FDEEEE;padding:8px 10px;font-size:13px;margin:8px 0}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:13px}
+.kv dt{color:var(--muted)} .kv dd{margin:0;font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+.readout{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}
+.readout div{background:var(--panel-2);border-radius:var(--r);padding:8px 10px}
+.readout span{display:block;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
+.readout b{font:600 18px/1.2 var(--font-mono);font-variant-numeric:tabular-nums}
+.state-pill{display:inline-block;padding:3px 10px;border-radius:99px;background:var(--panel-2);font-weight:600;font-size:12px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips label{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--rule);border-radius:99px;padding:4px 10px;font-size:12px;cursor:pointer}
+.chips input{margin:0}
+.chips label:has(input:checked){background:#FDEEEE;border-color:var(--fault)}
+.result{border:2px solid var(--accent);border-radius:8px;padding:12px;margin-top:12px}
+.result[hidden]{display:none}
+.pad{display:grid;grid-template-columns:repeat(3,52px);grid-template-rows:repeat(3,52px);gap:6px;margin:6px 0}
+.pad button{border:1px solid var(--rule);background:#fff;border-radius:var(--r);font-size:18px;cursor:pointer;user-select:none;touch-action:none}
+.pad button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.pad .c{background:var(--panel-2);font-size:11px;color:var(--muted)}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--rule);white-space:nowrap}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);font-weight:600}
+td.num,th.num{text-align:right;font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+.bar{height:10px;background:var(--panel-2);border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent)}
+.bars16{display:grid;grid-template-columns:repeat(16,1fr);gap:2px;align-items:end;height:70px;margin:8px 0 2px}
+.bars16 i{display:block;background:var(--accent);border-radius:2px 2px 0 0;min-height:2px}
+
+/* ---------- console (tiroir du bas) ---------- */
+.console{position:fixed;left:0;right:0;bottom:0;background:var(--graphite);color:var(--on-graphite);z-index:15;border-top:1px solid #000}
+.console .head{display:flex;align-items:center;gap:10px;height:38px;padding:0 12px;cursor:pointer;user-select:none}
+.console .head b{font-weight:600;font-size:13px}
+.console .last{flex:1;color:var(--on-graphite-muted);font:12px var(--font-mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.console .body{display:none;height:min(42vh,360px);flex-direction:column}
+.console.open .body{display:flex}
+.console pre{flex:1;margin:0;padding:8px 12px;overflow:auto;font:12px/1.45 var(--font-mono);white-space:pre-wrap}
+.console .tx{color:#8FC1FF} .console .er{color:#FF8A80} .console .sy{color:#F5C46B}
+.console form{display:flex;gap:8px;padding:8px 12px;border-top:1px solid #2C3640}
+.console input{flex:1;background:#0E1418;border:1px solid #2C3640;color:var(--on-graphite);border-radius:var(--r);padding:7px 9px;font-family:var(--font-mono)}
+.console .btn-top{padding:5px 10px}
+body{padding-bottom:38px}
+
+/* ---------- tiroir de droite (parametres) et dialogue flash ---------- */
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(460px,100vw);background:var(--panel);z-index:30;box-shadow:-12px 0 32px rgba(0,0,0,.18);transform:translateX(105%);transition:transform .18s ease;display:flex;flex-direction:column}
+.drawer.open{transform:none}
+@media (prefers-reduced-motion:reduce){.drawer{transition:none}}
+.drawer header{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--rule)}
+.drawer header h2{font:650 18px var(--font-display);margin:0;flex:1}
+.drawer .tabs{display:flex;gap:2px;padding:8px 12px 0;border-bottom:1px solid var(--rule)}
+.drawer .tabs button{border:0;background:transparent;padding:8px 10px;cursor:pointer;color:var(--muted);font-weight:600;border-bottom:2px solid transparent}
+.drawer .tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--ink)}
+.drawer .content{padding:16px;overflow:auto;flex:1}
+.drawer footer{border-top:1px solid var(--rule);padding:12px 16px;display:flex;gap:8px;align-items:center}
+.scrim{position:fixed;inset:0;background:rgba(10,15,20,.35);z-index:25;display:none}
+.scrim.on{display:block}
+dialog{border:0;border-radius:10px;padding:0;width:min(640px,94vw);box-shadow:0 24px 60px rgba(0,0,0,.3)}
+dialog::backdrop{background:rgba(10,15,20,.45)}
+dialog header{padding:16px 18px;border-bottom:1px solid var(--rule);display:flex;align-items:center}
+dialog header h2{margin:0;font:650 18px var(--font-display);flex:1}
+dialog .content{padding:16px 18px}
+.variant{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.variant label{border:1px solid var(--rule);border-radius:8px;padding:12px;cursor:pointer;display:block}
+.variant label:has(input:checked){border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.variant input{margin:0 6px 0 0}
+.variant .mem{font-size:12px;color:var(--muted);margin-top:6px}
+progress{width:100%;height:10px;accent-color:var(--amber)}
+.log{background:var(--panel-2);border-radius:var(--r);padding:8px 10px;font:12px/1.45 var(--font-mono);max-height:160px;overflow:auto;white-space:pre-wrap;margin:10px 0 0}
+
+@media (max-width:980px){
+  main{grid-template-columns:1fr}
+  .win{border-right:0;border-bottom:1px solid var(--rule);max-height:none}
+  .top{flex-wrap:wrap;height:auto;padding:8px 12px}
+  .chip.hide-sm{display:none}
+}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="brand">Cockpit TBD<small>robot trieur de canettes</small></div>
+  <div class="seg" role="group" aria-label="Type de connexion">
+    <button type="button" id="tBle" aria-pressed="true">Bluetooth</button>
+    <button type="button" id="tUart" aria-pressed="false">USB série</button>
+  </div>
+  <button type="button" class="btn-top" id="btnConnect">Connecter</button>
+  <div class="link-state" aria-live="polite"><span class="led" id="linkLed"></span><b id="linkText">Déconnecté</b></div>
+  <div class="spacer"></div>
+  <span class="chip hide-sm">Firmware <b id="fwChip">?</b></span>
+  <span class="chip hide-sm">Batterie <b id="battChip">—</b></span>
+  <button type="button" class="stop" id="btnStop" title="Arrête les moteurs et l'IA">STOP<kbd>Espace</kbd></button>
+</header>
+
+<section class="rail" aria-label="Préparation du robot">
+  <button type="button" class="init" id="btnInit">
+    <span aria-hidden="true">▶</span>
+    <span>Initialiser le robot<span class="sub" id="initSub">connexion, alimentation, LiDAR, réglages</span></span>
+  </button>
+  <ol class="steps" id="steps">
+    <li data-step="link"><span class="led"></span><span class="lbl"><b>Liaison</b><span>—</span></span></li>
+    <li data-step="fw"><span class="led"></span><span class="lbl"><b>Firmware</b><span>—</span></span></li>
+    <li data-step="power"><span class="led"></span><span class="lbl"><b>Alimentation</b><span>—</span></span></li>
+    <li data-step="lidar"><span class="led"></span><span class="lbl"><b>LiDAR</b><span>—</span></span></li>
+    <li data-step="cfg"><span class="led"></span><span class="lbl"><b>Réglages</b><span>—</span></span></li>
+    <li data-step="odom"><span class="led"></span><span class="lbl"><b>Position</b><span>—</span></span></li>
+  </ol>
+  <button type="button" class="btn flash-btn" id="btnFlashOpen">Flasher la carte…</button>
+</section>
+
+<nav class="modes" role="tablist" aria-label="Modes">
+  <button class="mode" role="tab" data-mode="auto" style="--c:var(--m-auto)" aria-selected="true">Automatique<span class="tag">sans IA</span></button>
+  <button class="mode" role="tab" data-mode="iaauto" style="--c:var(--m-iaauto)" aria-selected="false">IA automatique</button>
+  <button class="mode" role="tab" data-mode="tests" style="--c:var(--m-tests)" aria-selected="false">Tests</button>
+  <button class="mode" role="tab" data-mode="iatests" style="--c:var(--m-iatests)" aria-selected="false">IA tests</button>
+  <button class="mode" role="tab" data-mode="kpi" style="--c:var(--m-kpi)" aria-selected="false">Comparer IA / sans IA</button>
+  <div class="right"><button type="button" class="btn" id="btnSettings">Paramètres</button></div>
+</nav>
+
+<main>
+  <section class="win" id="win" aria-live="off">
+
+    <!-- ===== Automatique (sans IA) ===== -->
+    <div data-pane="auto">
+      <h2>Automatique sans IA</h2>
+      <p class="lead">Le robot va au point visé avec le contrôle classique de l'équipe : une rotation puis une ligne droite sous PID. Clique sur la carte ou saisis la cible.</p>
+      <div class="group">
+        <p class="gt">Cible</p>
+        <div class="row">
+          <label class="field">Distance (mm)<input type="number" id="aDist" value="1000" min="100" max="2500" step="50"></label>
+          <label class="field">Angle (°, + à gauche)<input type="number" id="aAng" value="0" min="-180" max="180" step="5"></label>
+          <label class="field">Vitesse (‰)<input type="number" id="aSpeed" value="500" min="100" max="1000" step="50"></label>
+        </div>
+        <label class="row" style="font-size:13px"><input type="checkbox" id="aStandoff" checked> S'arrêter devant la cible (11,6 cm, comme l'IA)</label>
+        <div class="row"><button class="btn primary big" id="aGo" type="button">Aller à la cible</button><span class="state-pill" id="aState">prêt</span></div>
+        <p class="hint">Même cible que dans « IA tests » : c'est ce qui permet de comparer les deux méthodes.</p>
+      </div>
+      <div class="result" id="aResult" hidden></div>
+    </div>
+
+    <!-- ===== IA automatique ===== -->
+    <div data-pane="iaauto" hidden>
+      <h2>IA automatique</h2>
+      <p class="lead">Le robot cherche une canette au LiDAR, l'IA le conduit jusqu'à elle, puis la pince l'attrape. Pose une seule canette sur un sol dégagé.</p>
+      <div class="row"><button class="btn primary big" id="iGo" type="button">Lancer la recherche</button><span class="state-pill" id="iState">prêt</span></div>
+      <div class="readout">
+        <div><span>Décisions</span><b id="iN">0</b></div>
+        <div><span>Action</span><b id="iAct">—</b></div>
+        <div><span>Durée</span><b id="iT">0,0 s</b></div>
+        <div><span>Cible</span><b id="iD">—</b></div>
+        <div><span>Angle</span><b id="iA">—</b></div>
+        <div><span>Avant</span><b id="iF">—</b></div>
+      </div>
+      <p class="hint" id="iEvt">Dernier événement : —</p>
+      <div class="result" id="iResult" hidden></div>
+    </div>
+
+    <!-- ===== Tests ===== -->
+    <div data-pane="tests" hidden>
+      <h2>Tests</h2>
+      <p class="lead">Pilotage manuel et vérifications. Flèches ou ZQSD pour conduire, Espace pour arrêter.</p>
+      <div class="group">
+        <p class="gt">Conduite manuelle</p>
+        <div class="row" style="align-items:flex-start;gap:16px">
+          <div class="pad" aria-label="Pavé de conduite">
+            <span></span><button type="button" data-k="f" aria-label="Avancer">▲</button><span></span>
+            <button type="button" data-k="l" aria-label="Tourner à gauche">◀</button><button type="button" class="c" id="padStop">stop</button><button type="button" data-k="r" aria-label="Tourner à droite">▶</button>
+            <span></span><button type="button" data-k="b" aria-label="Reculer">▼</button><span></span>
+          </div>
+          <div style="flex:1;min-width:160px">
+            <label class="field">Vitesse <span class="mono" id="tSpeedV">500</span><input type="range" id="tSpeed" min="100" max="1000" step="10" value="500"></label>
+            <label class="field" style="margin-top:8px">Mode<select id="tDrive"><option value="pid">Ligne droite asservie (PID)</option><option value="open">Boucle ouverte</option></select></label>
+          </div>
+        </div>
+      </div>
+      <div class="group">
+        <p class="gt">Mouvement précis</p>
+        <div class="row">
+          <label class="field">Avancer (mm)<input type="number" id="tMove" value="500" step="50"></label>
+          <button class="btn" id="tMoveGo" type="button" style="align-self:flex-end">Avancer</button>
+          <label class="field">Tourner (°)<input type="number" id="tTurn" value="90" step="15"></label>
+          <button class="btn" id="tTurnGo" type="button" style="align-self:flex-end">Tourner</button>
+        </div>
+      </div>
+      <div class="group">
+        <p class="gt">Pince</p>
+        <div class="row">
+          <button class="btn" data-cmd="servo open" type="button">Ouvrir</button>
+          <button class="btn" data-cmd="servo close" type="button">Fermer</button>
+          <button class="btn" data-cmd="servo off" type="button">Relâcher</button>
+          <span class="hint" style="margin:0">Angles : Paramètres → Servos</span>
+        </div>
+      </div>
+      <div class="group">
+        <p class="gt">LiDAR et diagnostics</p>
+        <div class="row">
+          <button class="btn" data-cmd="lidar start" type="button">LiDAR marche</button>
+          <button class="btn" data-cmd="lidar stop" type="button">LiDAR arrêt</button>
+          <button class="btn" data-cmd="lidar status" type="button">État LiDAR</button>
+        </div>
+        <div class="row">
+          <button class="btn" data-cmd="status" type="button">Moteurs</button>
+          <button class="btn" data-cmd="power" type="button">Alimentation</button>
+          <button class="btn" data-cmd="battery" type="button">Batterie</button>
+          <button class="btn" data-cmd="odom" type="button">Odométrie</button>
+        </div>
+        <p class="hint">Les réponses s'affichent dans la console en bas.</p>
+      </div>
+    </div>
+
+    <!-- ===== IA tests ===== -->
+    <div data-pane="iatests" hidden>
+      <h2>IA tests</h2>
+      <p class="lead">L'IA va vers un point donné. Même cible que le mode Automatique, pour comparer. Clique sur la carte ou saisis la cible.</p>
+      <div class="group">
+        <p class="gt">Aller vers un point avec l'IA</p>
+        <div class="row">
+          <label class="field">Distance (mm)<input type="number" id="gDist" value="1000" min="100" max="2500" step="50"></label>
+          <label class="field">Angle (°, + à gauche)<input type="number" id="gAng" value="0" min="-180" max="180" step="5"></label>
+        </div>
+        <div class="row"><button class="btn primary big" id="gGo" type="button">Lancer l'IA</button><span class="state-pill" id="gState">prêt</span></div>
+      </div>
+      <div class="group">
+        <p class="gt">Ce que voit l'IA</p>
+        <div class="row"><button class="btn" id="gObs" type="button">Lire les capteurs</button><button class="btn" id="gSelf" type="button">Autotest du réseau</button></div>
+        <div class="bars16" id="gBars" aria-label="Distance LiDAR par secteur"></div>
+        <p class="hint">16 secteurs de 22,5°, de l'arrière droit (gauche du graphique) à l'arrière gauche. Barre haute = obstacle proche.</p>
+        <dl class="kv" id="gKv"><dt>Cible</dt><dd>—</dd><dt>Capteur avant</dt><dd>—</dd><dt>Action choisie</dt><dd>—</dd><dt>Canettes vues</dt><dd>—</dd><dt>Autotest</dt><dd>—</dd></dl>
+      </div>
+      <div class="result" id="gResult" hidden></div>
+    </div>
+
+    <!-- ===== Comparer ===== -->
+    <div data-pane="kpi" hidden>
+      <h2>Comparer IA / sans IA</h2>
+      <p class="lead">Coût mémoire de chaque firmware, puis résultats des essais étiquetés. Pour une comparaison juste, fais les mêmes cibles avec les deux méthodes.</p>
+      <div class="group">
+        <p class="gt">Mémoire du firmware</p>
+        <div class="tbl"><table aria-label="Mémoire des firmwares">
+          <thead><tr><th></th><th class="num">Avec IA</th><th class="num">Sans IA</th><th class="num">Coût de l'IA</th></tr></thead>
+          <tbody id="memBody"><tr><td colspan="4" class="hint">Lance le cockpit avec start_cockpit.bat pour lire la mémoire des builds.</td></tr></tbody>
+        </table></div>
+        <p class="hint">Sur la STM32, la ROM du programme est la Flash (112 Ko pour l'application). RAM = variables + pile + tas FreeRTOS réservés.</p>
+      </div>
+      <div class="group">
+        <p class="gt">Résultats des essais</p>
+        <div class="tbl"><table aria-label="Indicateurs par méthode">
+          <thead><tr><th>Méthode</th><th class="num">Essais</th><th class="num">Réussite</th><th class="num">Temps moyen</th><th class="num">Erreur finale</th><th class="num">Collisions</th></tr></thead>
+          <tbody id="kpiBody"></tbody>
+        </table></div>
+        <p class="hint">Erreur finale : écart mesuré au mètre si saisi, sinon écart estimé par l'odométrie (médiane).</p>
+        <div class="row" style="margin-top:10px">
+          <button class="btn" id="kCsv" type="button">Exporter CSV</button>
+          <button class="btn" id="kJsonl" type="button">Exporter JSONL (avec les pas IA)</button>
+          <button class="btn" id="kClear" type="button">Tout effacer</button>
+        </div>
+      </div>
+      <div class="group">
+        <p class="gt">Derniers essais</p>
+        <div style="overflow:auto"><table><thead><tr><th>#</th><th>Méthode</th><th>Firmware</th><th>Cible</th><th class="num">Durée</th><th>Fin</th><th>Résultat</th><th></th></tr></thead><tbody id="trialBody"></tbody></table></div>
+      </div>
+    </div>
+
+  </section>
+
+  <section class="view" aria-label="Carte">
+    <div class="view-bar">
+      <span>Position <span class="mono" id="vPose">x 0 · y 0 · 0°</span></span>
+      <span>LiDAR <span class="mono" id="vLidar">—</span></span>
+      <span id="vHint">Clic sur la carte : choisir une cible</span>
+      <span class="spacer" style="flex:1"></span>
+      <button class="btn" type="button" id="vRecenter">Robot au centre</button>
+      <button class="btn" type="button" id="vClearPath">Effacer la trace</button>
+    </div>
+    <canvas id="map" aria-label="Carte de l'arène 3 m × 2 m avec le robot, sa trace et le LiDAR"></canvas>
+  </section>
+</main>
+
+<!-- ===== Console ===== -->
+<section class="console" id="console" aria-label="Console">
+  <div class="head" id="conHead" role="button" tabindex="0" aria-expanded="false" aria-controls="conBody">
+    <b>Console</b><span class="last mono" id="conLast">—</span>
+    <label style="font-size:12px;color:var(--on-graphite-muted)" onclick="event.stopPropagation()"><input type="checkbox" id="conQuiet" checked> masquer la télémétrie</label>
+    <button class="btn-top" type="button" id="conClear" onclick="event.stopPropagation()">Effacer</button>
+  </div>
+  <div class="body" id="conBody">
+    <pre id="conOut" aria-live="off"></pre>
+    <form id="conForm"><input id="conIn" autocomplete="off" spellcheck="false" placeholder="Commande (help, ia obs, servo status…)" aria-label="Commande"><button class="btn-top" type="submit">Envoyer</button></form>
+  </div>
+</section>
+
+<!-- ===== Paramètres ===== -->
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" aria-label="Paramètres" aria-hidden="true">
+  <header><h2>Paramètres</h2><button class="btn" type="button" id="setClose">Fermer</button></header>
+  <div class="tabs" role="tablist">
+    <button role="tab" data-st="motor" aria-selected="true">Moteurs</button>
+    <button role="tab" data-st="servo" aria-selected="false">Servos</button>
+    <button role="tab" data-st="lidar" aria-selected="false">LiDAR</button>
+    <button role="tab" data-st="ia" aria-selected="false">IA</button>
+  </div>
+  <div class="content">
+    <div data-sp="motor">
+      <p class="hint" style="margin-top:0">Valeurs lues sur le robot à l'initialisation. « Envoyer » les change jusqu'au prochain redémarrage : les valeurs par défaut restent celles de l'équipe.</p>
+      <div class="group"><p class="gt">Correcteur PID</p>
+        <div class="row">
+          <label class="field">Kp<input type="number" id="pKp" step="0.1"></label>
+          <label class="field">Ki<input type="number" id="pKi" step="0.1"></label>
+          <label class="field">Kd<input type="number" id="pKd" step="0.01"></label>
+        </div>
+        <div class="row"><button class="btn primary" id="pSend" type="button">Envoyer le PID</button><button class="btn" id="pReset" type="button">PID par défaut</button></div>
+      </div>
+      <div class="group"><p class="gt">Équilibre des roues</p>
+        <div class="row">
+          <label class="field">Trim (−500..500)<input type="number" id="pTrim" step="5"></label>
+          <button class="btn" id="pTrimSend" type="button" style="align-self:flex-end">Envoyer</button>
+          <label class="field">Biais (‰)<input type="number" id="pBias" step="0.5"></label>
+          <button class="btn" id="pBiasSend" type="button" style="align-self:flex-end">Envoyer</button>
+        </div>
+        <p class="hint">Le trim a été réglé par l'équipe pour que le robot roule droit : ne le change que pour un essai.</p>
+      </div>
+    </div>
+    <div data-sp="servo" hidden>
+      <p class="hint" style="margin-top:0">Bouge le bras pas à pas ; arrête-toi dès qu'il force. Les angles enregistrés ici sont renvoyés au robot à chaque initialisation.</p>
+      <div class="seg light" role="group" aria-label="Servo">
+        <button type="button" data-srv="1" aria-pressed="true" >Servo 1 (PA11)</button>
+        <button type="button" data-srv="2" aria-pressed="false" >Servo 2 (PA12)</button>
+      </div>
+      <div class="group" style="margin-top:12px"><p class="gt">Position directe</p>
+        <div class="row"><button class="btn" id="sMinus" type="button">−5°</button><input type="range" id="sAngle" min="0" max="180" value="90" aria-label="Angle"><button class="btn" id="sPlus" type="button">+5°</button><b class="mono" id="sAngleV" style="width:44px;text-align:right">90°</b></div>
+        <div class="row"><button class="btn" id="s90" type="button">Centrer à 90°</button><button class="btn" data-cmd="servo off" type="button">Relâcher</button><span class="hint" id="sLive" style="margin:0">—</span></div>
+      </div>
+      <div class="group"><p class="gt">Positions de la pince</p>
+        <div class="row">
+          <label class="field">Ouvert (°)<input type="number" id="sOpen" min="0" max="180"></label>
+          <button class="btn" id="sOpenHere" type="button" style="align-self:flex-end">Position actuelle</button>
+          <label class="field">Fermé (°)<input type="number" id="sClose" min="0" max="180"></label>
+          <button class="btn" id="sCloseHere" type="button" style="align-self:flex-end">Position actuelle</button>
+        </div>
+        <div class="row"><button class="btn primary" id="sSave" type="button">Enregistrer et envoyer</button><button class="btn" data-cmd="servo open" type="button">Tester ouvert</button><button class="btn" data-cmd="servo close" type="button">Tester fermé</button></div>
+      </div>
+    </div>
+    <div data-sp="lidar" hidden>
+      <div class="group"><p class="gt">Orientation</p>
+        <div class="row">
+          <label class="field">Sens<select id="lSens"><option value="1">+1</option><option value="-1">−1</option></select></label>
+          <label class="field">Décalage (°)<input type="number" id="lOff" step="90" value="180"></label>
+          <button class="btn primary" id="lSave" type="button" style="align-self:flex-end">Enregistrer et envoyer</button>
+        </div>
+        <p class="hint">Vérification : main devant le robot → secteurs 7 ou 8 dans « IA tests ». Le 0° du X2 est à l'arrière, d'où 180°.</p>
+      </div>
+    </div>
+    <div data-sp="ia" hidden>
+      <div class="group"><p class="gt">Vitesses de l'IA</p>
+        <div class="row">
+          <label class="field">Roue lente (‰ pour 0,10 m/s)<input type="number" id="vLent" value="620" step="10"></label>
+          <label class="field">Roue rapide (‰ pour 0,15 m/s)<input type="number" id="vRapide" value="750" step="10"></label>
+        </div>
+        <div class="row"><button class="btn primary" id="vSave" type="button">Enregistrer et envoyer</button></div>
+      </div>
+      <div class="group"><p class="gt">Interface</p>
+        <label class="field">Rafraîchir la position toutes les<select id="uPoll"><option value="0">jamais</option><option value="400">0,4 s</option><option value="800" selected>0,8 s</option><option value="1500">1,5 s</option></select></label>
+      </div>
+    </div>
+  </div>
+  <footer><span class="hint" id="setFoot" style="margin:0">Enregistré dans ce navigateur.</span></footer>
+</aside>
+
+<!-- ===== Flash ===== -->
+<dialog id="flashDlg" aria-labelledby="flashTitle">
+  <header><h2 id="flashTitle">Flasher la carte</h2><button class="btn" type="button" id="flashClose">Fermer</button></header>
+  <div class="content">
+    <div class="variant" role="radiogroup" aria-label="Firmware">
+      <label><input type="radio" name="fwv" value="ia" checked><b>Avec IA</b><div class="mem" id="memIa">—</div></label>
+      <label><input type="radio" name="fwv" value="sans_ia"><b>Sans IA</b><div class="mem" id="memSans">—</div></label>
+    </div>
+    <div class="seg light" role="group" aria-label="Méthode de flash">
+      <button type="button" data-fm="usb" aria-pressed="true" >USB (sonde ST-Link)</button>
+      <button type="button" data-fm="ble" aria-pressed="false" >Bluetooth (OTA)</button>
+    </div>
+    <p class="hint" id="fmHint">La sonde ST-Link doit être branchée et le robot allumé.</p>
+    <label class="row" style="font-size:13px;margin-top:8px"><input type="checkbox" id="fRebuild" checked> Recompiler avant de flasher</label>
+    <label class="row" style="font-size:13px"><input type="checkbox" id="fReinit" checked> Initialiser le robot après le flash</label>
+    <div class="row" style="margin-top:6px"><button class="btn primary big" id="flashGo" type="button" style="--accent:var(--amber);color:var(--amber-ink)">Flasher</button><span class="state-pill" id="flashState">prêt</span></div>
+    <progress id="flashProg" max="100" value="0"></progress>
+    <div class="log" id="flashLog" hidden></div>
+    <p class="hint" id="srvHint"></p>
+  </div>
+</dialog>
+
+<script>
+"use strict";
+/* =====================================================================
+ * Constantes du protocole (identiques a stm32_ble_ota.html / nRF52840)
+ * ===================================================================== */
+const SVC_UUID  = "7b5a0001-3c91-4d2e-9a4b-8f12c0e5d100";
+const CTRL_UUID = "7b5a0002-3c91-4d2e-9a4b-8f12c0e5d100";
+const DATA_UUID = "7b5a0003-3c91-4d2e-9a4b-8f12c0e5d100";
+const BLE_CMD_BEGIN = 0x01, BLE_CMD_COMMIT = 0x02, BLE_CMD_ABORT = 0x03, BLE_CMD_STM32_SHELL = 0x06;
+const EVT_BEGIN_ACK = 0x81, EVT_ERROR = 0x82, EVT_PROGRESS = 0x83, EVT_DONE = 0x84, EVT_COMMIT_OK = 0x85, EVT_LOG = 0x86, EVT_LIDAR = 0x87;
+const STM_STATUS = {0:"firmware programmé et redémarré",1:"paramètres ou taille invalide",2:"le bootloader STM32 n'a pas répondu",3:"effacement Flash refusé",4:"erreur d'écriture UART",5:"vérification CRC32 échouée",6:"réponse inattendue"};
+const ACTIONS = ["droit","gauche","droite","pivot G","pivot D","recul"];
+const ETATS = ["vers le point","recherche","approche","saisie"];
+const ARENA_W = 3000, ARENA_H = 2000, STANDOFF_MM = 116;
+const $ = (id) => document.getElementById(id);
+const enc = new TextEncoder();
+const fmt1 = (v) => (Math.round(v * 10) / 10).toLocaleString("fr-FR");
+
+/* =====================================================================
+ * Etat
+ * ===================================================================== */
+const DEF_SET = { transport: "ble", servo: { 1: { open: 40, close: 120 }, 2: { open: 40, close: 120 } }, servoSaved: false,
+                  lidar: { sens: 1, off: 180 }, ia: { lent: 620, rapide: 750 }, poll: 800 };
+let S = load("tbd_cockpit_settings_v1", DEF_SET);
+S = Object.assign(structuredClone(DEF_SET), S);
+let trials = load("tbd_cockpit_trials_v1", []);
+let link = null;               // { mode, label, sendLine, close, ctrlChar?, dataChar?, maxWrite }
+let busyFlash = false;
+let firmware = null;           // "ia" | "sans_ia" | null
+let server = null;             // reponse /api/status, ou null si serveur absent
+let run = null;                // essai en cours { method, t0, target, steps:[], ... }
+let pendingResult = null;      // essai termine, en attente d'etiquette
+let curMode = "auto";
+const robot = { start: { x: 1500, y: 1000, h: 0 }, odom: { x: 0, y: 0, th: 0 }, path: [], target: null,
+                lidarPts: [], sectors: null, lidarHz: null, lastBinPose: -1e9 };
+const servoLive = { 1: { deg: 90, attached: false }, 2: { deg: 90, attached: false } };
+let selServo = 1;
+
+function load(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? structuredClone(d); } catch (_) { return structuredClone(d); } }
+function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} }
+const saveSet = () => save("tbd_cockpit_settings_v1", S);
+const saveTrials = () => save("tbd_cockpit_trials_v1", trials);
+
+/* =====================================================================
+ * Console
+ * ===================================================================== */
+const conLines = []; let conRaf = 0; let quietUntil = 0;
+function con(text, cls = "") {
+  conLines.push([text, cls]); if (conLines.length > 800) conLines.splice(0, conLines.length - 800);
+  $("conLast").textContent = text;
+  if (!conRaf) conRaf = requestAnimationFrame(() => {
+    conRaf = 0; const out = $("conOut"); const atEnd = out.scrollTop + out.clientHeight >= out.scrollHeight - 30;
+    out.innerHTML = conLines.map(([t, c]) => `<span class="${c}">${t.replace(/[&<>]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[ch]))}</span>`).join("\n");
+    if (atEnd) out.scrollTop = out.scrollHeight;
+  });
+}
+function setConsole(open) { $("console").classList.toggle("open", open); $("conHead").setAttribute("aria-expanded", String(open)); if (open) $("conIn").focus(); }
+$("conHead").addEventListener("click", () => setConsole(!$("console").classList.contains("open")));
+$("conHead").addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setConsole(!$("console").classList.contains("open")); } });
+$("conClear").addEventListener("click", () => { conLines.length = 0; con("Console effacée.", "sy"); });
+const hist = []; let histI = -1;
+$("conForm").addEventListener("submit", (e) => { e.preventDefault(); const v = $("conIn").value.trim(); if (!v) return; send(v); hist.push(v); histI = -1; $("conIn").value = ""; });
+$("conIn").addEventListener("keydown", (e) => {
+  if (e.key === "ArrowUp" && hist.length) { histI = histI < 0 ? hist.length - 1 : Math.max(0, histI - 1); $("conIn").value = hist[histI]; e.preventDefault(); }
+  if (e.key === "ArrowDown" && histI >= 0) { histI++; $("conIn").value = histI < hist.length ? hist[histI] : ""; if (histI >= hist.length) histI = -1; e.preventDefault(); }
+});
+
+/* =====================================================================
+ * Envoi / reception de lignes
+ * ===================================================================== */
+let txChain = Promise.resolve();
+function send(cmd, { quiet = false } = {}) {
+  if (!link) { con("Pas de connexion au robot.", "er"); return Promise.resolve(false); }
+  if (busyFlash) return Promise.resolve(false);
+  const c = String(cmd).replace(/[\r\n]+/g, " ").trim(); if (!c) return Promise.resolve(false);
+  if (quiet) quietUntil = performance.now() + 1500;
+  if (!(quiet && $("conQuiet").checked)) con("> " + c, "tx");
+  const l = link;
+  txChain = txChain.then(() => l.sendLine(c)).then(() => true, (e) => { con(`Envoi impossible (${c}) : ${e.message || e}`, "er"); return false; });
+  return txChain;
+}
+const waiters = new Set();
+function waitLine(re, ms) {
+  return new Promise((res, rej) => { const w = { re, res, rej }; w.t = setTimeout(() => { waiters.delete(w); rej(new Error("pas de réponse")); }, ms); waiters.add(w); });
+}
+async function ask(cmd, re, ms = 2500, opt) { const p = waitLine(re, ms); await send(cmd, opt); return p; }
+function dropWaiters(why) { for (const w of waiters) { clearTimeout(w.t); w.rej(new Error(why)); } waiters.clear(); }
+
+let rxCarry = "";
+const dec = new TextDecoder();
+function onText(txt) {
+  const parts = (rxCarry + txt).split("\n"); rxCarry = parts.pop();
+  for (const raw of parts) {
+    const line = raw.replace(/\r/g, "").replace(/^(?:> )+/, "").trimEnd();
+    if (line) onLine(line);
+  }
+}
+const TLM = /^\[ODOM\]|^Odometrie|^Trim|^Biais|^PID|^Ecart encodeurs|^Suggestion trim|^odom$/;
+function onLine(line) {
+  for (const w of [...waiters]) { const m = line.match(w.re); if (m) { clearTimeout(w.t); waiters.delete(w); w.res(m); } }
+  if (line.startsWith("@D,")) { onStep(line); return; }
+  if (line.startsWith("@E,")) onEvent(line);
+  parse(line);
+  if ($("conQuiet").checked && performance.now() < quietUntil && TLM.test(line)) return;
+  con(line, /Erreur|ERREUR|echec|ECHEC|inconnue|absente/i.test(line) ? "er" : (/^\[(POWER|BATTERY|LIDAR)\]/.test(line) ? "sy" : ""));
+}
+
+const N = "([+-]?\\d+(?:\\.\\d+)?)";
+const RX = {
+  pose: new RegExp(`\\[ODOM\\]\\s*Pose\\s*:\\s*X=${N}\\s*mm,\\s*Y=${N}\\s*mm,\\s*Cap=${N}`),
+  trim: /(?:\[MOTOR\]\s*Trim\s*=|^Trim\s*:)\s*([+-]?\d+)/,
+  bias: new RegExp(`(?:Biais roues\\s*=|^Biais roues \\(D\\/G\\)\\s*:)\\s*${N}`),
+  pid: new RegExp(`(?:Kp:${N}\\s*Ki:${N}\\s*Kd:${N})|(?:^PID \\(Kp\\/Ki\\/Kd\\)\\s*:\\s*${N}\\s*\\/\\s*${N}\\s*\\/\\s*${N})`),
+  srv: /^\[SERVO\]\s*S([12])\s*\([^)]*\)\s*:\s*(\d+)\s*deg\s*\((\d+)\s*us,\s*(ACTIF|RELACHE)\)\s*\|\s*Open=(\d+)\s*deg,\s*Close=(\d+)/,
+  batt: /^Niveau \(SOC\)\s*:\s*(\d+)\s*%/, battV: /^Tension cellule\s*:\s*(\d+)\s*mV/, battNo: /BQ27220 non detecte/,
+  selftest: /IA : (\d+)\/(\d+) identiques, pire temps = \d+ cycles \((\d+) us/, iaAbs: /IA absente/,
+  lidarRot: /^Rotation\s*:\s*([\d.]+)\s*Hz/,
+  sector: /(\d+):\s*(-?\d+)\s*=\s*(\d+)/g, obsTarget: /^cible:\s*d=(\d+)\s*mm ang=(-?\d+) deg \| avant=(\d+) mm/, obsAct: /action IA = (.+)$/, obsCans: /canettes vues[^:]*:\s*(\d+)/,
+  boost: /Sortie 5V Boost\s*:\s*(\w+)/, vbus: /Source VBUS\s*:\s*(.+)$/
+};
+let obsSectors = [];
+function parse(line) {
+  let m;
+  if ((m = line.match(RX.pose))) { setOdom(+m[1], +m[2], +m[3]); return; }
+  if ((m = line.match(RX.trim))) { setIdle("pTrim", m[1]); return; }
+  if ((m = line.match(RX.bias))) { setIdle("pBias", m[1]); return; }
+  if ((m = line.match(RX.pid))) { const k = m[1] !== undefined ? m.slice(1, 4) : m.slice(4, 7); setIdle("pKp", k[0]); setIdle("pKi", k[1]); setIdle("pKd", k[2]); return; }
+  if ((m = line.match(RX.srv))) { const id = +m[1]; servoLive[id] = { deg: +m[2], attached: m[4] === "ACTIF" }; if (id === selServo) showServo(); return; }
+  if ((m = line.match(RX.battV))) { $("battChip").textContent = (m[1] / 1000).toFixed(2) + " V"; return; }
+  if ((m = line.match(RX.batt))) { $("battChip").textContent += ` · ${m[1]} %`; return; }
+  if (RX.battNo.test(line)) { $("battChip").textContent = "jauge absente"; return; }
+  if ((m = line.match(RX.selftest))) { setFirmware("ia"); kvSet(4, `${m[1]}/${m[2]} · ${m[3]} µs`); S.iaUs = +m[3]; saveSet(); return; }
+  if (RX.iaAbs.test(line)) { setFirmware("sans_ia"); return; }
+  if ((m = line.match(RX.lidarRot))) { robot.lidarHz = +m[1]; drawMap(); return; }
+  if ((m = line.match(RX.obsTarget))) { kvSet(0, `${m[1]} mm · ${m[2]}°`); kvSet(1, `${m[3]} mm`); return; }
+  if ((m = line.match(RX.obsAct))) { kvSet(2, m[1]); return; }
+  if ((m = line.match(RX.obsCans))) { kvSet(3, m[1]); return; }
+  if (/^\s*\d+:\s*-?\d+\s*=/.test(line)) {
+    for (const s of line.matchAll(RX.sector)) obsSectors[+s[1]] = +s[3];
+    if (obsSectors.filter((x) => x !== undefined).length === 16) { showBars(obsSectors.map((d) => d / 1000)); robot.sectors = obsSectors.map((d) => d / 1000); drawMap(); obsSectors = []; }
+  }
+}
+function setIdle(id, v) { const el = $(id); if (el && document.activeElement !== el) el.value = v; }
+function kvSet(i, v) { $("gKv").querySelectorAll("dd")[i].textContent = v; }
+
+/* =====================================================================
+ * Transports : Bluetooth (nRF52840) et USB serie (ST-Link VCP)
+ * ===================================================================== */
+function setTransport(t) {
+  S.transport = t; saveSet();
+  $("tBle").setAttribute("aria-pressed", String(t === "ble")); $("tUart").setAttribute("aria-pressed", String(t === "uart"));
+}
+$("tBle").addEventListener("click", () => { if (!link) setTransport("ble"); });
+$("tUart").addEventListener("click", () => { if (!link) setTransport("uart"); });
+
+async function connect() {
+  if (link) return true;
+  try {
+    if (S.transport === "uart") await connectUart(); else await connectBle();
+    return !!link;
+  } catch (e) {
+    if (e && e.name !== "NotFoundError") con(`Connexion impossible : ${e.message || e}`, "er");
+    setLinkUi(); return false;
+  }
+}
+async function connectBle() {
+  if (!navigator.bluetooth) throw new Error("Bluetooth non disponible dans ce navigateur (utilise Chrome ou Edge), ou passe en USB série.");
+  setLinkUi("Recherche du robot…");
+  const device = await navigator.bluetooth.requestDevice({ filters: [{ services: [SVC_UUID] }, { namePrefix: "Robot_" }], optionalServices: [SVC_UUID] });
+  const gatt = await device.gatt.connect();
+  const svc = await gatt.getPrimaryService(SVC_UUID);
+  const ctrlChar = await svc.getCharacteristic(CTRL_UUID), dataChar = await svc.getCharacteristic(DATA_UUID);
+  await ctrlChar.startNotifications();
+  const info = await ctrlChar.readValue();
+  const l = { mode: "ble", label: `Bluetooth · ${device.name || "robot"}`, ctrlChar, dataChar, maxWrite: Math.max(20, info.getUint16(1, true)), maxStm: info.getUint32(3, true),
+    sendLine: async (line) => {
+      const b = enc.encode(line + "\n"); const cap = Math.max(1, Math.min(128, l.maxWrite - 1));
+      for (let o = 0; o < b.length; o += cap) { const s = b.subarray(o, o + cap); const p = new Uint8Array(1 + s.length); p[0] = BLE_CMD_STM32_SHELL; p.set(s, 1); await ctrlChar.writeValueWithResponse(p); }
+    },
+    close: async () => { if (device.gatt.connected) device.gatt.disconnect(); } };
+  ctrlChar.addEventListener("characteristicvaluechanged", (ev) => {
+    const dv = ev.target.value; const p = new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength);
+    if (p[0] === EVT_LOG) onText(dec.decode(p.subarray(1), { stream: true }));
+    else if (p[0] === EVT_LIDAR) onLidarPacket(p);
+    else if (p[0] === EVT_PROGRESS) setFlashProg(50 + p[1] / 2);
+    else if (otaWaiter) otaWaiter(p);
+  });
+  device.addEventListener("gattserverdisconnected", () => { if (link === l) lost("Bluetooth déconnecté."); });
+  link = l; setLinkUi(); con(`Connecté : ${l.label}`, "sy");
+}
+async function connectUart() {
+  if (!navigator.serial) throw new Error("USB série non disponible dans ce navigateur (utilise Chrome ou Edge).");
+  setLinkUi("Choix du port…");
+  const port = await navigator.serial.requestPort();
+  await port.open({ baudRate: 115200 });
+  const writer = port.writable.getWriter();
+  let reader = port.readable.getReader(); let closing = false;
+  const l = { mode: "uart", label: "USB série · 115200", sendLine: (line) => writer.write(enc.encode(line + "\r\n")),
+    close: async () => { closing = true; try { await reader.cancel(); } catch (_) {} try { writer.releaseLock(); } catch (_) {} try { await port.close(); } catch (_) {} } };
+  link = l; setLinkUi(); con(`Connecté : ${l.label}. Le flux LiDAR détaillé n'existe qu'en Bluetooth ; la carte affiche les 16 secteurs de l'IA.`, "sy");
+  (async () => {
+    try { for (;;) { const { value, done } = await reader.read(); if (done) break; if (value) onText(dec.decode(value, { stream: true })); } }
+    catch (e) { if (!closing) con(`Lecture USB interrompue : ${e.message || e}`, "er"); }
+    finally { try { reader.releaseLock(); } catch (_) {} if (link === l && !closing) lost("Port USB fermé (câble débranché ?)."); }
+  })();
+}
+function lost(msg) { link = null; dropWaiters("déconnecté"); con(msg, "er"); setLinkUi(); resetSteps(); }
+async function disconnect() { const l = link; link = null; dropWaiters("déconnecté"); try { await l?.close(); } catch (_) {} setLinkUi(); resetSteps(); con("Déconnecté.", "sy"); }
+function setLinkUi(pending) {
+  const led = $("linkLed");
+  led.className = "led" + (link ? " ok" : (pending ? " run" : ""));
+  $("linkText").textContent = link ? link.label : (pending || "Déconnecté");
+  $("btnConnect").textContent = link ? "Déconnecter" : "Connecter";
+  $("tBle").disabled = $("tUart").disabled = !!link;
+  updateButtons();
+}
+$("btnConnect").addEventListener("click", () => link ? disconnect() : connect());
+
+/* =====================================================================
+ * Initialisation en un clic
+ * ===================================================================== */
+function step(name, state, text) {
+  const li = document.querySelector(`#steps [data-step="${name}"]`);
+  li.querySelector(".led").className = "led " + (state || "");
+  if (text !== undefined) li.querySelector(".lbl span").textContent = text;
+}
+function resetSteps() { for (const s of ["link", "fw", "power", "lidar", "cfg", "odom"]) step(s, "", "—"); if (link) step("link", "ok", link.mode === "ble" ? "Bluetooth" : "USB série"); }
+let initRunning = false;
+async function initRobot() {
+  if (initRunning) return; initRunning = true; updateButtons();
+  $("initSub").textContent = "en cours…";
+  resetSteps();
+  try {
+    step("link", "run", "connexion…");
+    if (!(await connect())) { step("link", "err", "non connecté"); throw new Error("connexion annulée"); }
+    step("link", "ok", link.mode === "ble" ? "Bluetooth" : "USB série");
+
+    step("fw", "run", "lecture…");
+    try {
+      const m = await ask("ia", /IA : (\d+)\/(\d+) identiques|IA absente/, 3000);
+      if (m[0].startsWith("IA absente")) step("fw", "ok", "sans IA");
+      else step("fw", +m[1] === +m[2] ? "ok" : "err", `avec IA · ${m[1]}/${m[2]}`);
+    } catch (_) { step("fw", "warn", "inconnu (ancien firmware ?)"); setFirmware(null); }
+
+    step("power", "run", "boost 5 V…");
+    await send("boost", { quiet: true });
+    try {
+      const pw = waitLine(RX.boost, 2500); const vb = waitLine(RX.vbus, 2500).catch(() => null);
+      await send("power", { quiet: true }); const b = await pw; const v = await vb;
+      const usb = v && /ADAPTATEUR|USB|PG=OUI/i.test(v[1]);
+      const actif = /ACTIVE/i.test(b[1]) && !/INACTIVE/i.test(b[1]);
+      step("power", actif || usb ? "ok" : "warn", actif ? "batterie, 5 V actif" : (usb ? "secteur USB-C" : "5 V inactif"));
+    } catch (_) { step("power", "warn", "pas de diagnostic"); }
+
+    step("lidar", "run", "démarrage…");
+    try { await ask("lidar start", /\[LIDAR\] (Demarre|Deja|deja)|LiDAR deja/, 3000); step("lidar", "ok", "en rotation"); }
+    catch (_) { step("lidar", "warn", "pas de confirmation"); }
+
+    step("cfg", "run", "envoi…");
+    const cmds = ["trim", "bias", "pid"];
+    if (firmware !== "sans_ia") cmds.push(`ia lidar ${S.lidar.sens} ${S.lidar.off}`, `ia vit ${S.ia.lent} ${S.ia.rapide}`, "ia log 2");
+    if (S.servoSaved) for (const i of [1, 2]) cmds.push(`servo cfg ${i} ${S.servo[i].open} ${S.servo[i].close}`);
+    cmds.push("servo off", "servo status");
+    for (const c of cmds) await send(c, { quiet: true });
+    step("cfg", "ok", S.servoSaved ? "servos, LiDAR, IA" : "LiDAR, IA (servos : défaut)");
+
+    step("odom", "run", "remise à zéro…");
+    await send("odom reset", { quiet: true }); robot.odom = { x: 0, y: 0, th: 0 }; robot.path = [];
+    step("odom", "ok", "au centre de la carte");
+    $("initSub").textContent = "robot prêt";
+  } catch (e) {
+    $("initSub").textContent = e.message === "connexion annulée" ? "connecte le robot d'abord" : "échec : " + (e.message || e);
+  } finally { initRunning = false; updateButtons(); drawMap(); }
+}
+$("btnInit").addEventListener("click", initRobot);
+function setFirmware(v) { firmware = v; $("fwChip").textContent = v === "ia" ? "avec IA" : (v === "sans_ia" ? "sans IA" : "?"); updateButtons(); }
+
+/* =====================================================================
+ * Position, carte, LiDAR
+ * ===================================================================== */
+function setOdom(x, y, thDeg) { robot.odom = { x, y, th: thDeg }; const p = arenaPose(); const last = robot.path[robot.path.length - 1]; if (!last || Math.hypot(p.x - last.x, p.y - last.y) > 8) { robot.path.push({ x: p.x, y: p.y }); if (robot.path.length > 3000) robot.path.shift(); } drawMap(); }
+function arenaPose() {
+  const h = robot.start.h * Math.PI / 180, o = robot.odom;
+  return { x: robot.start.x + o.x * Math.cos(h) - o.y * Math.sin(h), y: robot.start.y + o.x * Math.sin(h) + o.y * Math.cos(h), h: robot.start.h + o.th };
+}
+function rebaseOdom() { const p = arenaPose(); robot.start = { x: p.x, y: p.y, h: p.h }; robot.odom = { x: 0, y: 0, th: 0 }; }
+function relTarget(t) { const p = arenaPose(); const dx = t.x - p.x, dy = t.y - p.y; let a = Math.atan2(dy, dx) * 180 / Math.PI - p.h; a = ((a + 540) % 360) - 180; return { d: Math.round(Math.hypot(dx, dy)), a: Math.round(a) }; }
+function targetFromRel(d, a) { const p = arenaPose(); const r = (p.h + a) * Math.PI / 180; return { x: p.x + d * Math.cos(r), y: p.y + d * Math.sin(r) }; }
+
+function onLidarPacket(p) {
+  if (p.length < 2) return; const dv = new DataView(p.buffer, p.byteOffset + 2, p.byteLength - 2);
+  if (p[1] === 0x02 && dv.byteLength >= 32) { const pm = dv.getUint16(6, true); if (pm) robot.lidarHz = 1000 / pm; robot.lastBinPose = performance.now(); setOdom(dv.getInt16(24, true), dv.getInt16(26, true), dv.getInt16(28, true) / 100); return; }
+  if (p[1] === 0x01 && dv.byteLength >= 10) {
+    const id = dv.getUint16(0, true), tot = dv.getUint16(2, true), st = dv.getUint16(4, true), n = dv.getUint8(6);
+    if (!onLidarPacket.scan || onLidarPacket.scan.id !== id) { if (onLidarPacket.scan && onLidarPacket.scan.got > onLidarPacket.scan.tot * 0.6) commitScan(onLidarPacket.scan); onLidarPacket.scan = { id, tot, pts: [], got: 0 }; }
+    const sc = onLidarPacket.scan;
+    for (let i = 0; i < n && 10 + i * 4 + 4 <= dv.byteLength; i++) { sc.pts[st + i] = { a: dv.getUint16(10 + i * 4, true) / 100, d: dv.getUint16(12 + i * 4, true) }; sc.got++; }
+    if (sc.got >= tot) { commitScan(sc); onLidarPacket.scan = null; }
+  }
+}
+function commitScan(sc) { robot.lidarPts = sc.pts.filter((q) => q && q.d > 0); drawMap(); }
+
+const cv = $("map"), ctx = cv.getContext("2d");
+let mapM = null;
+function drawMap() {
+  if (drawMap.raf) return;
+  drawMap.raf = requestAnimationFrame(() => {
+    drawMap.raf = 0;
+    const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
+    const pad = 28, s = Math.min((w - 2 * pad) / ARENA_W, (h - 2 * pad) / ARENA_H);
+    const ox = (w - ARENA_W * s) / 2, oy = (h - ARENA_H * s) / 2;
+    mapM = { s, ox, oy };
+    const X = (x) => ox + x * s, Y = (y) => oy + (ARENA_H - y) * s;
+    ctx.fillStyle = "#fff"; ctx.fillRect(X(0), Y(ARENA_H), ARENA_W * s, ARENA_H * s);
+    ctx.strokeStyle = "#E3E8EC"; ctx.lineWidth = 1;
+    for (let x = 500; x < ARENA_W; x += 500) { ctx.beginPath(); ctx.moveTo(X(x), Y(0)); ctx.lineTo(X(x), Y(ARENA_H)); ctx.stroke(); }
+    for (let y = 500; y < ARENA_H; y += 500) { ctx.beginPath(); ctx.moveTo(X(0), Y(y)); ctx.lineTo(X(ARENA_W), Y(y)); ctx.stroke(); }
+    ctx.strokeStyle = "#8C98A2"; ctx.lineWidth = 1.5; ctx.strokeRect(X(0), Y(ARENA_H), ARENA_W * s, ARENA_H * s);
+    ctx.fillStyle = "#8C98A2"; ctx.font = "11px Segoe UI, sans-serif"; ctx.fillText("3 m × 2 m · quadrillage 50 cm", X(0), Y(ARENA_H) - 8);
+    const p = arenaPose(), hr = p.h * Math.PI / 180;
+    // LiDAR
+    const toRobot = (aDeg) => (S.lidar.sens * aDeg + S.lidar.off) * Math.PI / 180;
+    if (robot.lidarPts.length) {
+      ctx.fillStyle = "rgba(45,108,176,.75)";
+      for (const q of robot.lidarPts) { const r = hr + toRobot(q.a); const x = p.x + q.d * Math.cos(r), y = p.y + q.d * Math.sin(r); ctx.fillRect(X(x) - 1.5, Y(y) - 1.5, 3, 3); }
+    } else if (robot.sectors) {
+      ctx.strokeStyle = "rgba(15,139,141,.55)"; ctx.lineWidth = 2;
+      robot.sectors.forEach((d, i) => { const a = hr + (-180 + 11.25 + 22.5 * i) * Math.PI / 180; const dm = Math.min(d, 2) * 1000; ctx.beginPath(); ctx.moveTo(X(p.x), Y(p.y)); ctx.lineTo(X(p.x + dm * Math.cos(a)), Y(p.y + dm * Math.sin(a))); ctx.stroke(); });
+    }
+    // trace
+    if (robot.path.length > 1) { ctx.strokeStyle = "#E8A317"; ctx.lineWidth = 2; ctx.beginPath(); robot.path.forEach((q, i) => i ? ctx.lineTo(X(q.x), Y(q.y)) : ctx.moveTo(X(q.x), Y(q.y))); ctx.stroke(); }
+    // cible
+    if (robot.target) { const t = robot.target; ctx.strokeStyle = "#CF3A34"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(X(t.x), Y(t.y), 29 * s + 3, 0, 7); ctx.stroke(); ctx.beginPath(); ctx.moveTo(X(t.x) - 6, Y(t.y)); ctx.lineTo(X(t.x) + 6, Y(t.y)); ctx.moveTo(X(t.x), Y(t.y) - 6); ctx.lineTo(X(t.x), Y(t.y) + 6); ctx.stroke(); }
+    // robot (chassis 12,5 cm + bras)
+    ctx.save(); ctx.translate(X(p.x), Y(p.y)); ctx.rotate(-hr);
+    ctx.fillStyle = "#161D23"; ctx.beginPath(); ctx.arc(0, 0, Math.max(62.5 * s, 6), 0, 7); ctx.fill();
+    ctx.strokeStyle = "#161D23"; ctx.lineWidth = Math.max(2, 10 * s); ctx.beginPath(); ctx.moveTo(43 * s, 45 * s); ctx.lineTo(126 * s, 45 * s); ctx.moveTo(43 * s, -45 * s); ctx.lineTo(126 * s, -45 * s); ctx.stroke();
+    ctx.fillStyle = "#E8A317"; ctx.beginPath(); ctx.moveTo(Math.max(62.5 * s, 6), 0); ctx.lineTo(Math.max(30 * s, 3), Math.max(18 * s, 3)); ctx.lineTo(Math.max(30 * s, 3), -Math.max(18 * s, 3)); ctx.fill();
+    ctx.restore();
+    $("vPose").textContent = `x ${Math.round(p.x)} · y ${Math.round(p.y)} · ${Math.round(((p.h % 360) + 360) % 360)}°`;
+    $("vLidar").textContent = robot.lidarPts.length ? `${robot.lidarPts.length} pts${robot.lidarHz ? " · " + robot.lidarHz.toFixed(1) + " Hz" : ""}` : (robot.sectors ? "16 secteurs IA" : (robot.lidarHz ? robot.lidarHz.toFixed(1) + " Hz" : "—"));
+  });
+}
+cv.addEventListener("click", (e) => {
+  if (!mapM) return; const r = cv.getBoundingClientRect();
+  const x = (e.clientX - r.left - mapM.ox) / mapM.s, y = ARENA_H - (e.clientY - r.top - mapM.oy) / mapM.s;
+  if (x < 0 || y < 0 || x > ARENA_W || y > ARENA_H) return;
+  robot.target = { x, y }; const rel = relTarget(robot.target);
+  for (const [d, a] of [["aDist", "aAng"], ["gDist", "gAng"]]) { $(d).value = rel.d; $(a).value = rel.a; }
+  drawMap();
+});
+for (const id of ["aDist", "aAng", "gDist", "gAng"]) $(id).addEventListener("input", () => {
+  const g = id[0]; const d = +$(g + "Dist").value || 0, a = +$(g + "Ang").value || 0; robot.target = targetFromRel(d, a);
+  $(g === "a" ? "gDist" : "aDist").value = d; $(g === "a" ? "gAng" : "aAng").value = a; drawMap();
+});
+$("vRecenter").addEventListener("click", () => { robot.start = { x: 1500, y: 1000, h: 0 }; robot.odom = { x: 0, y: 0, th: 0 }; robot.path = []; if (link) send("odom reset", { quiet: true }); drawMap(); });
+$("vClearPath").addEventListener("click", () => { robot.path = []; drawMap(); });
+new ResizeObserver(drawMap).observe(cv);
+
+let pollT = 0;
+function setupPoll() { clearInterval(pollT); const ms = +S.poll || 0; $("uPoll").value = String(ms); if (!ms) return;
+  pollT = setInterval(() => { if (!link || busyFlash || initRunning) return; if (run && run.method !== "classique") return; if (performance.now() - robot.lastBinPose < 1500) return; send("odom", { quiet: true }); }, ms); }
+$("uPoll").addEventListener("change", () => { S.poll = +$("uPoll").value; saveSet(); setupPoll(); });
+
+/* =====================================================================
+ * Essais : lancement, suivi, etiquetage
+ * ===================================================================== */
+const STATE_ID = { classique: "aState", ia_go: "gState", ia_auto: "iState" };
+const RESULT_ID = { classique: "aResult", ia_go: "gResult", ia_auto: "iResult" };
+function beginRun(method, target) {
+  pendingResult = null; for (const id of Object.values(RESULT_ID)) $(id).hidden = true;
+  run = { method, firmware, t0: performance.now(), target, startPose: arenaPose(), steps: [], events: [], end: null };
+  $(STATE_ID[method]).textContent = "en cours"; updateButtons();
+}
+function finishRun(end) {
+  if (!run) return; const r = run; run = null;
+  r.end = end; r.durationMs = Math.round(performance.now() - r.t0);
+  const p = arenaPose(); r.endPose = p;
+  if (r.targetArena) r.odomErrMm = Math.round(Math.max(0, Math.hypot(r.targetArena.x - p.x, r.targetArena.y - p.y) - (r.standoff ? STANDOFF_MM : 0)));
+  $(STATE_ID[r.method]).textContent = "à noter"; pendingResult = r; showResult(r); updateButtons();
+}
+const REASONS = ["pas vue", "mauvaise cible", "collision", "canette poussée", "mal centrée", "pince trop tôt", "pince trop tard", "n'a pas serré", "tourne en rond", "dérive", "LiDAR faux", "autre"];
+const END_TXT = { CATCH: "canette attrapée", ARRIVE: "arrivé au point", TIMEOUT: "temps écoulé (60 s)", NOCAN: "aucune canette trouvée", ERR: "erreur du réseau", END: "arrêté", STOP: "arrêté (STOP)", DONE: "mouvement terminé", FAIL: "mouvement interrompu" };
+function showResult(r) {
+  const box = $(RESULT_ID[r.method]);
+  const pre = { TIMEOUT: ["timeout"], NOCAN: ["pas vue"] }[r.end] || [];
+  box.innerHTML = `<p style="margin:0 0 6px"><b>${END_TXT[r.end] || r.end}</b> · ${fmt1(r.durationMs / 1000)} s${r.odomErrMm !== undefined ? ` · écart odométrie ${r.odomErrMm} mm` : ""}</p>
+    <p class="hint" style="margin:0 0 10px">Le robot a-t-il réussi ? Touches + / − / 0.</p>
+    <div class="row"><button class="btn good" data-lab="1" type="button">Réussi</button><button class="btn bad" data-lab="-1" type="button">Raté</button><button class="btn" data-lab="0" type="button">Ne pas compter</button></div>
+    <div class="chips" style="margin:8px 0">${REASONS.map((x) => `<label><input type="checkbox" value="${x}" ${pre.includes(x) ? "checked" : ""}>${x}</label>`).join("")}</div>
+    <div class="row"><label class="field">Écart mesuré (cm, optionnel)<input type="number" step="0.5" data-meas></label><label class="field" style="flex:1">Note<input type="text" data-note placeholder="sol, éclairage, obstacle…"></label></div>`;
+  box.hidden = false;
+  box.querySelectorAll("[data-lab]").forEach((b) => b.addEventListener("click", () => labelRun(+b.dataset.lab)));
+}
+function labelRun(v) {
+  const r = pendingResult; if (!r) return; const box = $(RESULT_ID[r.method]);
+  r.label = v; r.reasons = [...box.querySelectorAll(".chips input:checked")].map((i) => i.value);
+  const meas = box.querySelector("[data-meas]").value; r.measuredErrMm = meas === "" ? null : Math.round(+meas * 10);
+  r.note = box.querySelector("[data-note]").value; r.id = (trials.at(-1)?.id || 0) + 1; r.date = new Date().toISOString();
+  if (v !== 0) { trials.push(r); saveTrials(); }
+  pendingResult = null; box.hidden = true; $(STATE_ID[r.method]).textContent = v === 0 ? "ignoré" : (v > 0 ? "réussi · enregistré" : "raté · enregistré");
+  renderKpi();
+}
+
+/* --- Automatique sans IA : rotation puis ligne droite (move / turn de l'equipe) --- */
+async function goClassic() {
+  const d = +$("aDist").value || 0, a = +$("aAng").value || 0, v = Math.min(1000, Math.max(100, +$("aSpeed").value || 500));
+  const standoff = $("aStandoff").checked;
+  const tgt = targetFromRel(d, a); robot.target = tgt; drawMap();
+  beginRun("classique", { d, a }); run.targetArena = tgt; run.standoff = standoff;
+  const r = run;
+  try {
+    if (Math.abs(a) >= 2) { const p = waitLine(/Rotation terminee|Arret securise|Erreur|Angle nul/, 4000 + Math.abs(a) * 60); await send(`turn ${a} ${v}`); const m = await p; if (!/terminee|nul/.test(m[0])) throw new Error(m[0]); }
+    const dist = Math.max(0, d - (standoff ? STANDOFF_MM : 0));
+    if (dist > 0) { const p = waitLine(/Trajet termine|Arret securise|Erreur|Distance nulle/, 4000 + dist * 25); await send(`move ${dist} ${v}`); const m = await p; if (!/termine|nulle/.test(m[0])) throw new Error(m[0]); }
+    await ask("odom", RX.pose, 2000, { quiet: true }).catch(() => null);
+    if (run === r) finishRun("DONE");
+  } catch (e) { if (run === r) { con(`Automatique interrompu : ${e.message}`, "er"); finishRun(e.message === "STOP" ? "STOP" : "FAIL"); } }
+}
+$("aGo").addEventListener("click", goClassic);
+
+/* --- IA : ia go et ia auto ; le robot remet son odometrie a zero au depart --- */
+async function goIa(method) {
+  if (firmware === "sans_ia") { con("Ce firmware est compilé sans IA : flashe la version « Avec IA ».", "er"); return; }
+  rebaseOdom(); robot.path = [];
+  if (method === "ia_go") {
+    const d = +$("gDist").value || 0, a = +$("gAng").value || 0; const tgt = targetFromRel(d, a); robot.target = tgt;
+    beginRun("ia_go", { d, a }); run.targetArena = tgt; run.standoff = true;
+    await send("ia log 2", { quiet: true }); await send(`ia go ${d} ${a}`);
+  } else {
+    robot.target = null; beginRun("ia_auto", null);
+    for (const k of ["iN", "iAct", "iD", "iA", "iF"]) $(k).textContent = k === "iN" ? "0" : "—";
+    await send("ia log 2", { quiet: true }); await send("ia auto");
+  }
+  drawMap(); tickTimer();
+}
+$("gGo").addEventListener("click", () => goIa("ia_go"));
+$("iGo").addEventListener("click", () => goIa("ia_auto"));
+function tickTimer() { if (!run) return; $("iT").textContent = fmt1((performance.now() - run.t0) / 1000) + " s"; setTimeout(tickTimer, 200); }
+
+function onStep(line) {
+  const f = line.split(","); if (f.length < 27) return;
+  const st = { ms: +f[1], etat: +f[2], obs: f.slice(3, 23).map((x) => +x / 1000), action: +f[23], x: +f[24], y: +f[25], th: +f[26] / 1000 };
+  setOdom(st.x, st.y, st.th * 180 / Math.PI);
+  robot.sectors = st.obs.slice(4); robot.lidarPts.length || drawMap();
+  if (run && run.method !== "classique") {
+    run.steps.push(st);
+    if (run.method === "ia_auto") {
+      $("iN").textContent = run.steps.length; $("iAct").textContent = ACTIONS[st.action] || st.action;
+      $("iD").textContent = Math.round(st.obs[0] * 1000) + " mm"; $("iA").textContent = Math.round(st.obs[1] * 180 / Math.PI) + "°"; $("iF").textContent = Math.round(st.obs[2] * 1000) + " mm";
+      $("iState").textContent = ETATS[st.etat] || "en cours";
+    } else $("gState").textContent = `${ACTIONS[st.action]} · ${Math.round(st.obs[0] * 1000)} mm`;
+  }
+}
+function onEvent(line) {
+  const [, ms, name, a, b] = line.split(",");
+  if (run) run.events.push({ ms: +ms, name, a: +a, b: +b });
+  if (name === "CAN" && run?.method === "ia_auto") { robot.target = { ...(() => { const p = robot.start, h = p.h * Math.PI / 180; return { x: p.x + (+a) * Math.cos(h) - (+b) * Math.sin(h), y: p.y + (+a) * Math.sin(h) + (+b) * Math.cos(h) }; })() }; drawMap(); }
+  $("iEvt").textContent = "Dernier événement : " + name;
+  if (!run || run.method === "classique") return;
+  if (["CATCH", "ARRIVE", "TIMEOUT", "NOCAN", "ERR"].includes(name)) { run.endName = name; if (name !== "ARRIVE" || run.method === "ia_go") setTimeout(() => run && finishRun(run.endName), 150); }
+  if (name === "END" && run) finishRun(run.endName || "END");
+}
+
+/* --- STOP --- */
+function estop() {
+  for (const k in keys) keys[k] = false; padUi(); lastTele = "stop";
+  dropWaiters("STOP");
+  if (link && !busyFlash) { send("stop"); send("ia stop", { quiet: true }); }
+  if (run) finishRun("STOP");
+}
+$("btnStop").addEventListener("click", estop);
+
+/* =====================================================================
+ * Tests : teleoperation
+ * ===================================================================== */
+const keys = { f: false, b: false, l: false, r: false }; let lastTele = "";
+function padUi() { document.querySelectorAll(".pad [data-k]").forEach((b) => b.classList.toggle("on", keys[b.dataset.k])); }
+function tele() {
+  if (!link) return; const v = +$("tSpeed").value, fw = keys.f - keys.b, rot = keys.l - keys.r; let c;
+  if (!fw && !rot) c = ["stop"];
+  else if (!rot) c = [$("tDrive").value === "pid" ? `cruise ${fw * v}` : `motor all ${fw * v}`];
+  else { let R, L; if (!fw) { R = rot * v; L = -rot * v; } else { R = fw * v * (rot > 0 ? 1 : .4); L = fw * v * (rot > 0 ? .4 : 1); } c = [`motor 1 ${Math.round(R)}`, `motor 2 ${Math.round(-L)}`]; }
+  const k = c.join("|"); if (k === lastTele) return; lastTele = k; c.forEach((x) => send(x)); padUi();
+}
+document.querySelectorAll(".pad [data-k]").forEach((b) => {
+  b.addEventListener("pointerdown", (e) => { e.preventDefault(); keys[b.dataset.k] = true; tele(); });
+  for (const ev of ["pointerup", "pointerleave", "pointercancel"]) b.addEventListener(ev, () => { if (keys[b.dataset.k]) { keys[b.dataset.k] = false; tele(); } });
+});
+$("padStop").addEventListener("click", estop);
+$("tSpeed").addEventListener("input", () => { $("tSpeedV").textContent = $("tSpeed").value; });
+$("tMoveGo").addEventListener("click", () => send(`move ${+$("tMove").value || 0} ${$("tSpeed").value}`));
+$("tTurnGo").addEventListener("click", () => send(`turn ${+$("tTurn").value || 0} ${$("tSpeed").value}`));
+document.addEventListener("click", (e) => { const b = e.target.closest("[data-cmd]"); if (b) send(b.dataset.cmd); });
+const KEYMAP = { ArrowUp: "f", z: "f", w: "f", ArrowDown: "b", s: "b", ArrowLeft: "l", q: "l", a: "l", ArrowRight: "r", d: "r" };
+const typing = (e) => { const t = e.target; return t && (t.tagName === "TEXTAREA" || t.tagName === "SELECT" || (t.tagName === "INPUT" && !["range", "checkbox", "radio"].includes(t.type))); };
+document.addEventListener("keydown", (e) => {
+  if (typing(e) || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.code === "Space") { e.preventDefault(); estop(); return; }
+  if (pendingResult && ["+", "-", "0"].includes(e.key)) { labelRun(e.key === "+" ? 1 : (e.key === "-" ? -1 : 0)); return; }
+  if (e.key === "`" || e.key === "²") { setConsole(!$("console").classList.contains("open")); e.preventDefault(); return; }
+  if (curMode !== "tests") return;
+  const k = KEYMAP[e.key.length === 1 ? e.key.toLowerCase() : e.key]; if (k && !keys[k]) { keys[k] = true; tele(); e.preventDefault(); }
+});
+document.addEventListener("keyup", (e) => { const k = KEYMAP[e.key.length === 1 ? e.key.toLowerCase() : e.key]; if (k && keys[k]) { keys[k] = false; tele(); } });
+window.addEventListener("blur", () => { if (Object.values(keys).some(Boolean)) { for (const k in keys) keys[k] = false; tele(); } });
+
+/* =====================================================================
+ * IA tests : capteurs
+ * ===================================================================== */
+function showBars(sec) { $("gBars").innerHTML = sec.map((d, i) => `<i title="secteur ${i} : ${Math.round(d * 1000)} mm" style="height:${Math.max(3, (1 - Math.min(d, 2) / 2) * 100)}%"></i>`).join(""); }
+showBars(new Array(16).fill(2));
+$("gObs").addEventListener("click", () => { obsSectors = []; send("ia obs"); });
+$("gSelf").addEventListener("click", () => send("ia"));
+
+/* =====================================================================
+ * Modes
+ * ===================================================================== */
+const MODE_COLOR = { auto: "--m-auto", iaauto: "--m-iaauto", tests: "--m-tests", iatests: "--m-iatests", kpi: "--m-kpi" };
+function setMode(m) {
+  curMode = m;
+  document.querySelectorAll(".mode").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.mode === m)));
+  document.querySelectorAll("[data-pane]").forEach((p) => p.hidden = p.dataset.pane !== m);
+  document.documentElement.style.setProperty("--accent", `var(${MODE_COLOR[m]})`);
+  $("vHint").textContent = (m === "auto" || m === "iatests") ? "Clic sur la carte : choisir une cible" : (m === "tests" ? "Flèches / ZQSD : conduire · Espace : STOP" : "");
+  if (m === "kpi") { renderKpi(); refreshServer(); }
+  try { localStorage.setItem("tbd_cockpit_mode", m); } catch (_) {}
+}
+document.querySelectorAll(".mode").forEach((b) => b.addEventListener("click", () => setMode(b.dataset.mode)));
+
+function updateButtons() {
+  const on = !!link && !busyFlash;
+  const free = on && !run && !initRunning;
+  for (const id of ["aGo", "gGo", "iGo"]) $(id).disabled = !free || (id !== "aGo" && firmware === "sans_ia");
+  for (const id of ["gObs", "gSelf", "tMoveGo", "tTurnGo", "pSend", "pReset", "pTrimSend", "pBiasSend", "s90", "sSave", "lSave", "vSave"]) $(id).disabled = !on;
+  document.querySelectorAll("[data-cmd]").forEach((b) => b.disabled = !on);
+  $("btnInit").disabled = initRunning || busyFlash;
+  $("btnStop").disabled = false;
+}
+
+/* =====================================================================
+ * Parametres
+ * ===================================================================== */
+function openSettings(open) { $("drawer").classList.toggle("open", open); $("scrim").classList.toggle("on", open); $("drawer").setAttribute("aria-hidden", String(!open)); if (open) $("setClose").focus(); }
+$("btnSettings").addEventListener("click", () => openSettings(true));
+$("setClose").addEventListener("click", () => openSettings(false));
+$("scrim").addEventListener("click", () => openSettings(false));
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && $("drawer").classList.contains("open")) openSettings(false); });
+document.querySelectorAll(".drawer [data-st]").forEach((b) => b.addEventListener("click", () => {
+  document.querySelectorAll(".drawer [data-st]").forEach((x) => x.setAttribute("aria-selected", String(x === b)));
+  document.querySelectorAll(".drawer [data-sp]").forEach((p) => p.hidden = p.dataset.sp !== b.dataset.st);
+}));
+$("pSend").addEventListener("click", () => send(`pid ${$("pKp").value} ${$("pKi").value} ${$("pKd").value}`));
+$("pReset").addEventListener("click", () => send("pid reset"));
+$("pTrimSend").addEventListener("click", () => send(`trim ${$("pTrim").value}`));
+$("pBiasSend").addEventListener("click", () => send(`bias ${$("pBias").value}`));
+function foot(t) { $("setFoot").textContent = t; }
+
+function showServo() {
+  document.querySelectorAll("[data-srv]").forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.srv === selServo)));
+  const l = servoLive[selServo];
+  if (document.activeElement !== $("sAngle")) $("sAngle").value = l.deg;
+  $("sAngleV").textContent = $("sAngle").value + "°";
+  $("sLive").textContent = l.attached ? `actif à ${l.deg}°` : "relâché";
+  $("sOpen").value = S.servo[selServo].open; $("sClose").value = S.servo[selServo].close;
+}
+document.querySelectorAll("[data-srv]").forEach((b) => b.addEventListener("click", () => { selServo = +b.dataset.srv; showServo(); }));
+let srvT = 0;
+function servoTo(deg) { deg = Math.max(0, Math.min(180, Math.round(deg))); $("sAngle").value = deg; $("sAngleV").textContent = deg + "°"; servoLive[selServo] = { deg, attached: true }; clearTimeout(srvT); srvT = setTimeout(() => send(`servo ${selServo} ${deg}`), 120); }
+$("sAngle").addEventListener("input", () => servoTo(+$("sAngle").value));
+$("sMinus").addEventListener("click", () => servoTo(+$("sAngle").value - 5));
+$("sPlus").addEventListener("click", () => servoTo(+$("sAngle").value + 5));
+$("s90").addEventListener("click", () => servoTo(90));
+$("sOpenHere").addEventListener("click", () => { $("sOpen").value = $("sAngle").value; });
+$("sCloseHere").addEventListener("click", () => { $("sClose").value = $("sAngle").value; });
+$("sSave").addEventListener("click", () => {
+  const o = +$("sOpen").value, c = +$("sClose").value; if (!(o >= 0 && o <= 180 && c >= 0 && c <= 180)) { foot("Angles entre 0 et 180°."); return; }
+  S.servo[selServo] = { open: o, close: c }; S.servoSaved = true; saveSet(); send(`servo cfg ${selServo} ${o} ${c}`);
+  foot(`Servo ${selServo} : ouvert ${o}°, fermé ${c}°. Renvoyé à chaque initialisation.`);
+});
+$("lSens").value = String(S.lidar.sens); $("lOff").value = S.lidar.off;
+$("lSave").addEventListener("click", () => { S.lidar = { sens: +$("lSens").value, off: +$("lOff").value || 0 }; saveSet(); send(`ia lidar ${S.lidar.sens} ${S.lidar.off}`); foot("Orientation du LiDAR enregistrée."); drawMap(); });
+$("vLent").value = S.ia.lent; $("vRapide").value = S.ia.rapide;
+$("vSave").addEventListener("click", () => { S.ia = { lent: +$("vLent").value, rapide: +$("vRapide").value }; saveSet(); send(`ia vit ${S.ia.lent} ${S.ia.rapide}`); foot("Vitesses de l'IA enregistrées."); });
+
+/* =====================================================================
+ * Serveur local : memoire des builds, compilation, flash USB
+ * ===================================================================== */
+async function refreshServer() {
+  try { const r = await fetch("/api/status", { cache: "no-store" }); server = r.ok ? await r.json() : null; } catch (_) { server = null; }
+  renderMem(); flashHints();
+}
+const ko = (b) => (b / 1024).toLocaleString("fr-FR", { maximumFractionDigits: 1 }) + " Ko";
+function memCell(m, k) { if (!m) return "—"; const v = m[k], mx = m[k + "_max"]; return `${ko(v)} <span class="hint">(${Math.round(v / mx * 100)} %)</span>`; }
+function renderMem() {
+  const a = server?.variants?.ia?.mem, b = server?.variants?.sans_ia?.mem;
+  $("memIa").innerHTML = a ? `Flash ${ko(a.flash)} · RAM ${ko(a.ram)}` : (server ? "pas encore compilé" : "serveur local absent");
+  $("memSans").innerHTML = b ? `Flash ${ko(b.flash)} · RAM ${ko(b.ram)}` : (server ? "pas encore compilé" : "serveur local absent");
+  if (!server) return;
+  const d = (k) => (a && b) ? `+${ko(a[k] - b[k])}` : "—";
+  $("memBody").innerHTML = `
+    <tr><td>Flash (ROM programme)</td><td class="num">${memCell(a, "flash")}</td><td class="num">${memCell(b, "flash")}</td><td class="num">${d("flash")}</td></tr>
+    <tr><td>RAM statique</td><td class="num">${memCell(a, "ram")}</td><td class="num">${memCell(b, "ram")}</td><td class="num">${d("ram")}</td></tr>
+    <tr><td>Temps de calcul par décision</td><td class="num">${S.iaUs ? S.iaUs + " µs" : "lance l'autotest"}</td><td class="num">0</td><td class="num">${S.iaUs ? (S.iaUs / 1000).toLocaleString("fr-FR") + " % CPU" : "—"}</td></tr>
+    ${!a || !b ? `<tr><td colspan="4" class="hint">Compile les deux firmwares depuis « Flasher la carte… » pour comparer.</td></tr>` : ""}`;
+}
+
+/* =====================================================================
+ * Indicateurs des essais
+ * ===================================================================== */
+const METHOD_TXT = { classique: "Automatique sans IA", ia_go: "IA vers un point", ia_auto: "IA automatique" };
+function median(a) { if (!a.length) return null; const s = [...a].sort((x, y) => x - y); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; }
+function renderKpi() {
+  $("kpiBody").innerHTML = Object.keys(METHOD_TXT).map((k) => {
+    const t = trials.filter((x) => x.method === k);
+    if (!t.length) return `<tr><td>${METHOD_TXT[k]}</td><td class="num">0</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td></tr>`;
+    const ok = t.filter((x) => x.label > 0).length, err = t.map((x) => x.measuredErrMm ?? x.odomErrMm).filter((x) => x !== undefined && x !== null);
+    const col = t.filter((x) => (x.reasons || []).includes("collision")).length;
+    const me = median(err);
+    return `<tr><td>${METHOD_TXT[k]}</td><td class="num">${t.length}</td><td class="num">${Math.round(ok / t.length * 100)} %</td><td class="num">${fmt1(t.reduce((s, x) => s + x.durationMs, 0) / t.length / 1000)} s</td><td class="num">${me === null ? "—" : Math.round(me) + " mm"}</td><td class="num">${Math.round(col / t.length * 100)} %</td></tr>`;
+  }).join("");
+  $("trialBody").innerHTML = trials.slice(-30).reverse().map((x) => `<tr><td class="num">${x.id}</td><td>${METHOD_TXT[x.method]}</td><td>${x.firmware === "sans_ia" ? "sans IA" : (x.firmware === "ia" ? "avec IA" : "?")}</td><td>${x.target ? `${x.target.d} mm · ${x.target.a}°` : "canette"}</td><td class="num">${fmt1(x.durationMs / 1000)} s</td><td>${END_TXT[x.end] || x.end}</td><td>${x.label > 0 ? "réussi" : "raté"}${x.reasons?.length ? " · " + x.reasons.join(", ") : ""}</td><td><button class="btn" data-del="${x.id}" type="button" aria-label="Supprimer l'essai ${x.id}">×</button></td></tr>`).join("")
+    || `<tr><td colspan="8" class="hint">Aucun essai. Lance un essai dans un mode, puis note-le Réussi ou Raté.</td></tr>`;
+  $("trialBody").querySelectorAll("[data-del]").forEach((b) => b.addEventListener("click", () => { trials = trials.filter((x) => x.id !== +b.dataset.del); saveTrials(); renderKpi(); }));
+}
+function download(name, text, type) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
+const stamp = () => new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-");
+$("kCsv").addEventListener("click", () => {
+  const h = "id,date,methode,firmware,cible_mm,cible_deg,duree_s,fin,resultat,raisons,ecart_mesure_mm,ecart_odom_mm,decisions,note";
+  const rows = trials.map((x) => [x.id, x.date, x.method, x.firmware ?? "", x.target?.d ?? "", x.target?.a ?? "", (x.durationMs / 1000).toFixed(2), x.end, x.label, `"${(x.reasons || []).join("; ")}"`, x.measuredErrMm ?? "", x.odomErrMm ?? "", x.steps?.length ?? 0, `"${(x.note || "").replace(/"/g, "'")}"`].join(","));
+  download(`essais_tbd_${stamp()}.csv`, [h, ...rows].join("\n") + "\n", "text/csv");
+});
+$("kJsonl").addEventListener("click", () => download(`essais_tbd_${stamp()}.jsonl`, trials.map((x) => JSON.stringify(x)).join("\n") + "\n", "application/x-ndjson"));
+$("kClear").addEventListener("click", () => { if (!trials.length) return; if (confirm(`Effacer les ${trials.length} essais enregistrés dans ce navigateur ? Exporte-les avant si tu veux les garder.`)) { trials = []; saveTrials(); renderKpi(); } });
+
+/* =====================================================================
+ * Flash : USB (serveur + ST-Link) ou Bluetooth (OTA nRF52840)
+ * ===================================================================== */
+let flashMethod = "usb", otaWaiter = null;
+document.querySelectorAll("[data-fm]").forEach((b) => b.addEventListener("click", () => { if (busyFlash) return; flashMethod = b.dataset.fm; document.querySelectorAll("[data-fm]").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); flashHints(); }));
+function flashHints() {
+  $("fmHint").textContent = flashMethod === "usb" ? "La sonde ST-Link doit être branchée et le robot allumé. La connexion USB série peut rester ouverte."
+    : (link?.mode === "ble" ? "Le firmware passe par le Bluetooth puis le nRF52840 le programme dans la STM32." : "Connecte d'abord le robot en Bluetooth (le flash OTA passe par le nRF52840).");
+  const ok = !!server && server.tools?.programmer;
+  $("srvHint").textContent = !server ? "Serveur local absent : ouvre le cockpit avec start_cockpit.bat pour compiler et flasher en un clic."
+    : (!ok && flashMethod === "usb" ? "STM32_Programmer_CLI introuvable sur ce PC." : "");
+  $("fRebuild").disabled = !server;
+  $("flashGo").disabled = busyFlash || (flashMethod === "usb" ? !ok : (link?.mode !== "ble"));
+}
+function setFlashProg(v) { $("flashProg").value = v; }
+function flog(t) { const l = $("flashLog"); l.hidden = false; l.textContent += t + "\n"; l.scrollTop = l.scrollHeight; }
+$("btnFlashOpen").addEventListener("click", () => { $("flashDlg").showModal(); refreshServer(); });
+$("flashClose").addEventListener("click", () => $("flashDlg").close());
+async function api(path, variant) {
+  const r = await fetch(path, { method: "POST", headers: { "X-Cockpit": "1", "Content-Type": "application/json" }, body: JSON.stringify({ variant }) });
+  const j = await r.json(); if (j.variants) { server = { ...server, ...j }; renderMem(); } return j;
+}
+async function flashGo() {
+  const variant = document.querySelector('input[name="fwv"]:checked').value;
+  busyFlash = true; updateButtons(); flashHints(); $("flashLog").textContent = ""; setFlashProg(0);
+  const st = (t) => { $("flashState").textContent = t; };
+  try {
+    if ($("fRebuild").checked && server) {
+      st("compilation…"); setFlashProg(10); const b = await api("/api/build", variant);
+      const mem = b.log.match(/FLASH:\s+(\d+ B)[^\n]*/); if (mem) flog("Compilation : " + mem[0].trim());
+      if (!b.ok) { flog(b.log.split("\n").filter((x) => /error|erreur/i.test(x)).slice(-8).join("\n") || b.log.slice(-1500)); throw new Error("la compilation a échoué"); }
+      setFlashProg(40);
+    }
+    if (flashMethod === "usb") {
+      st("flash USB…"); const f = await api("/api/flash", variant); setFlashProg(100);
+      flog((f.log.match(/(Download verified successfully|Error[^\n]*|Voltage[^\n]*|->[^\n]*)/g) || []).join("\n"));
+      if (!f.ok) throw new Error("le flash USB a échoué");
+    } else {
+      st("envoi Bluetooth…");
+      const r = await fetch("/api/firmware?v=" + variant, { cache: "no-store" }); if (!r.ok) throw new Error("firmware introuvable : compile-le d'abord");
+      await otaBle(new Uint8Array(await r.arrayBuffer()));
+    }
+    st("terminé"); flog(`Firmware « ${variant === "ia" ? "avec IA" : "sans IA"} » flashé.`);
+    setFirmware(null);
+    if ($("fReinit").checked) { $("flashDlg").close(); busyFlash = false; await new Promise((r) => setTimeout(r, flashMethod === "usb" ? 1500 : 4000)); if (link) initRobot(); else con("Reconnecte le robot puis clique sur Initialiser.", "sy"); }
+  } catch (e) { st("échec"); flog("Échec : " + (e.message || e)); }
+  finally { busyFlash = false; updateButtons(); flashHints(); }
+}
+$("flashGo").addEventListener("click", flashGo);
+function otaWait(codes, ms) {
+  return new Promise((res, rej) => { const t = setTimeout(() => { otaWaiter = null; rej(new Error("pas de réponse du nRF52840")); }, ms);
+    otaWaiter = (p) => { if (p[0] === EVT_ERROR) { clearTimeout(t); otaWaiter = null; rej(new Error("erreur nRF #" + p[1])); } else if (codes.includes(p[0])) { clearTimeout(t); otaWaiter = null; res(p); } }; });
+}
+function crc32(b) { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) { c ^= b[i]; for (let k = 0; k < 8; k++) c = (c & 1) ? (c >>> 1) ^ 0xEDB88320 : c >>> 1; } return (c ^ 0xFFFFFFFF) >>> 0; }
+async function otaBle(fw) {
+  const { ctrlChar, dataChar } = link; const dv = new DataView(fw.buffer, fw.byteOffset);
+  const rst = dv.getUint32(4, true); if (rst < 0x08004000 || rst >= 0x08020000) throw new Error("fichier invalide (pas compilé pour 0x08004000)");
+  const begin = new DataView(new ArrayBuffer(9)); begin.setUint8(0, BLE_CMD_BEGIN); begin.setUint32(1, fw.length, true); begin.setUint32(5, crc32(fw), true);
+  const w1 = otaWait([EVT_BEGIN_ACK], 6000); await ctrlChar.writeValueWithResponse(begin.buffer); const ack = await w1;
+  const cap = Math.max(16, Math.min(491, Math.max(20, new DataView(ack.buffer, ack.byteOffset).getUint16(2, true)) - 4));
+  const wwr = typeof dataChar.writeValueWithoutResponse === "function";
+  try {
+    for (let off = 0, i = 0; off < fw.length; i++) {
+      const n = Math.min(cap, fw.length - off); const p = new Uint8Array(4 + n); new DataView(p.buffer).setUint32(0, off, true); p.set(fw.subarray(off, off + n), 4);
+      const last = off + n >= fw.length; if (!wwr || last || i % 14 === 13) await dataChar.writeValueWithResponse(p); else await dataChar.writeValueWithoutResponse(p);
+      off += n; setFlashProg(40 + off / fw.length * 10);
+    }
+    const w2 = otaWait([EVT_COMMIT_OK], 5000); await ctrlChar.writeValueWithResponse(new Uint8Array([BLE_CMD_COMMIT])); await w2;
+    const done = await otaWait([EVT_DONE], 60000); setFlashProg(100);
+    if (done[1] !== 0) throw new Error(STM_STATUS[done[1]] || "code " + done[1]);
+    flog("STM32 : " + STM_STATUS[0]);
+  } catch (e) { try { await ctrlChar.writeValueWithResponse(new Uint8Array([BLE_CMD_ABORT])); } catch (_) {} throw e; }
+}
+
+/* =====================================================================
+ * Demarrage
+ * ===================================================================== */
+setTransport(S.transport);
+setMode((() => { try { return localStorage.getItem("tbd_cockpit_mode") || "auto"; } catch (_) { return "auto"; } })());
+showServo(); setLinkUi(); resetSteps(); renderKpi(); setupPoll(); refreshServer(); drawMap();
+if (!navigator.bluetooth && navigator.serial) setTransport("uart");
+con("Prêt. Choisis Bluetooth ou USB série, puis clique sur « Initialiser le robot ».", "sy");
+</script>
+</body>
+</html>
