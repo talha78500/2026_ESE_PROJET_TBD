@@ -4,6 +4,7 @@
 #include "servo.h"
 #include "lidar_app.h"
 #include "localization.h"
+#include "approach.h"
 #include "power.h"
 #include "battery.h"
 #include "ota.h"
@@ -465,6 +466,29 @@ static int cmd_cans(int argc, char **argv){
     return 0;
 }
 
+#define GOTO_DEFAULT_STANDOFF_MM 200.0f   /* TODO : mesurer la position de la pince */
+
+static int cmd_goto(int argc, char **argv){
+    float standoff = GOTO_DEFAULT_STANDOFF_MM;
+    if (argc > 2 || (argc == 2 && (!parse_float(argv[1], &standoff) || standoff < 100.0f))) {
+        printf("Usage : goto [distance_arret_mm >= 100]\r\n");
+        return -1;
+    }
+
+    const motor_odom_t *odom = motor_get_odom();
+    const loc_pose_t pose = { odom->x_mm, odom->y_mm, odom->theta_rad };
+    int k = s_loc_ready ? loc_select_nearest(&s_loc, &pose) : -1;
+    if (k < 0) {
+        printf("[GOTO] Aucune canette memorisee : taper 'cans' d'abord\r\n");
+        return -1;
+    }
+    if (!approach_start(s_loc.cans[k].x_mm, s_loc.cans[k].y_mm, standoff)) {
+        printf("[GOTO] Refuse (robot en mouvement, cible trop loin ou moteurs en veille)\r\n");
+        return -1;
+    }
+    return 0;
+}
+
 static int cmd_pid(int argc, char **argv){
     if (argc == 1) {
         motor_pid_cfg_t p = motor_get_pid();
@@ -685,6 +709,7 @@ static const shell_cmd_t s_cmds[] = {
     { "servo",    "servo [open|close|off|<1|2> <deg>]", "Pilote servos / pince canette", cmd_servo  },
     { "lidar",    "lidar [start|stop|status|pwm|hz]",   "Pilote LiDAR YDLIDAR X2",     cmd_lidar  },
     { "cans",     "cans [reset]",                "Canettes detectees + position table", cmd_cans },
+    { "goto",     "goto [arret_mm]",             "Va vers la canette la plus proche", cmd_goto },
     { "stop",     "stop [1|2|all]",              "Arret en roue libre",               cmd_stop     },
     { "brake",    "brake <1|2|all>",             "Arret avec frein",                  cmd_brake    },
     { "status",   "status",                      "Diagnostic moteurs + odom + trim",  cmd_status   },

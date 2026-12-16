@@ -232,4 +232,10 @@ bool motor_turn_angle_deg(int32_t angle_deg, uint16_t speed_permille);
 /** @brief Indique si un deplacement en distance est actuellement en cours */
 bool motor_is_moving(void);
 
+/** @brief Numero du dernier mouvement lance (move / turn / cruise) */
+uint32_t motor_get_move_id(void);
+
+/** @brief true seulement si le dernier mouvement est alle au bout (ni stop, ni blocage) */
+bool motor_last_move_completed(void);
+
 #endif /* APP_MOTOR_H */
